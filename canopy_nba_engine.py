@@ -1844,17 +1844,27 @@ def score_slate_with_prizepicks(
         emp_over = (l10_hits + 1.5) / (non_push + 3.0)
 
         if mkt["has_market_odds"] and mkt["devig_over"] is not None:
-            raw_over = 0.45 * mkt["devig_over"] + 0.35 * dist_over + 0.20 * emp_over
+            disc_val = float(mkt["discrepancy"] or 0.0)
+            if abs(disc_val) >= 0.5:
+                raw_over = 0.55 * mkt["devig_over"] + 0.30 * dist_over + 0.15 * emp_over
+            else:
+                raw_over = 0.45 * mkt["devig_over"] + 0.35 * dist_over + 0.20 * emp_over
         else:
             raw_over = 0.65 * dist_over + 0.35 * emp_over
         eff_lambda = round(lambda_star * 0.85, 3)
 
         if cal_method == "isotonic_pava" and iso_knots:
             iso_p = apply_isotonic_knots(raw_over, iso_knots)
-            cal_over = round(0.50 + 0.85 * (iso_p - 0.50), 4)
+            cal_over = 0.50 + 0.85 * (iso_p - 0.50)
         else:
             damped_delta = 0.165 * math.tanh((raw_over - 0.50) / 0.165)
-            cal_over = round(0.50 + eff_lambda * damped_delta, 4)
+            cal_over = 0.50 + eff_lambda * damped_delta
+
+        if mkt["has_market_odds"] and mkt["discrepancy"]:
+            disc_shift = max(-0.075, min(0.075, (float(mkt["discrepancy"]) / max(1.0, std_dev)) * 0.14))
+            cal_over = max(0.05, min(0.95, cal_over + disc_shift))
+
+        cal_over = round(cal_over, 4)
         cal_under = round(1.0 - cal_over, 4)
 
         leg_factor = 0.65 if line_type == "goblin" else (0.95 if line_type == "demon" else 1.0)
@@ -2025,18 +2035,34 @@ if __name__ == "__main__":
     if args.backtest:
         print(json.dumps(slate.get("backtest_report", {}), indent=2))
     elif args.output:
-        tmp_path = f"{args.output}.tmp"
-        with open(tmp_path, "w", encoding="utf-8") as f:
-            f.write(json.dumps(slate, indent=2))
-        os.replace(tmp_path, args.output)
-        bt = slate.get("backtest_report", {})
-        print(
-            f"[Canopy V2.6-ML] Wrote {slate['props_count']} props "
-            f"({slate['players_ingested_count']} live ESPN gamelogs, "
-            f"cal={slate['calibration_method']}, "
-            f"ML Brier={bt.get('brier_score')} vs Base={bt.get('baseline_brier')}, "
-            f"ML MAE={bt.get('ml_mae')} vs Base={bt.get('baseline_mae')}) "
-            f"for {target_date} to {args.output}"
-        )
+        skip_write = False
+        if not slate.get("prizepicks_status", {}).get("available") and os.path.isfile(args.output):
+            try:
+                prev = json.loads(open(args.output, "r", encoding="utf-8").read())
+                prev_total = prev.get("props_count", 0) + sum(
+                    v.get("props_count", 0) for v in (prev.get("slates_by_date") or {}).values()
+                )
+                if prev_total > 0 and prev.get("date") == target_date:
+                    print(
+                        f"[Canopy V2.6-ML] PrizePicks unavailable ({slate.get('prizepicks_status', {}).get('error')}); "
+                        f"preserving existing {args.output} ({prev_total} props)."
+                    )
+                    skip_write = True
+            except Exception:
+                pass
+        if not skip_write:
+            tmp_path = f"{args.output}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                f.write(json.dumps(slate, indent=2))
+            os.replace(tmp_path, args.output)
+            bt = slate.get("backtest_report", {})
+            print(
+                f"[Canopy V2.6-ML] Wrote {slate['props_count']} props "
+                f"({slate['players_ingested_count']} live ESPN gamelogs, "
+                f"cal={slate['calibration_method']}, "
+                f"ML Brier={bt.get('brier_score')} vs Base={bt.get('baseline_brier')}, "
+                f"ML MAE={bt.get('ml_mae')} vs Base={bt.get('baseline_mae')}) "
+                f"for {target_date} to {args.output}"
+            )
     else:
         print(json.dumps(slate, indent=2))

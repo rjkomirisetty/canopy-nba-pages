@@ -771,6 +771,7 @@
       const empOver = (effHits + priorWeight * paramOver) / (effHits + effMisses + priorWeight);
 
       let unshrunkOver;
+      const lineDisc = (p.hasMarketOdds && p.bookLine != null) ? (p.bookLine - p.ppLine) : 0.0;
       if (p.hasMarketOdds && p.bookLine != null && p.overOdds != null && p.underOdds != null) {
         const impO = americanToImplied(p.overOdds);
         const impU = americanToImplied(p.underOdds);
@@ -780,26 +781,33 @@
         const mktOverRaw = 1.0 - normCDF(overMidpoint, impliedBookMean, std);
         const mktUnderRaw = normCDF(underMidpoint, impliedBookMean, std);
         const mktOverAtPpLine = (mktOverRaw + mktUnderRaw) > 0 ? (mktOverRaw / (mktOverRaw + mktUnderRaw)) : 0.5;
-        unshrunkOver = (0.45 * mktOverAtPpLine) + (0.35 * paramOver) + (0.20 * empOver);
+        if (Math.abs(lineDisc) >= 0.5) {
+          unshrunkOver = (0.55 * mktOverAtPpLine) + (0.30 * paramOver) + (0.15 * empOver);
+        } else {
+          unshrunkOver = (0.45 * mktOverAtPpLine) + (0.35 * paramOver) + (0.20 * empOver);
+        }
       } else {
         unshrunkOver = (0.65 * paramOver) + (0.35 * empOver);
       }
 
       let rawOver = 0.50 + 0.66 * (unshrunkOver - 0.50);
       p.projDiff = Number((p.projected - p.ppLine).toFixed(1));
-      if (p.projDiff > 0 && rawOver <= 0.50) {
+      if (Math.abs(lineDisc) >= 0.5) {
+        const discShift = Math.max(-0.075, Math.min(0.075, (lineDisc / Math.max(1.0, std)) * 0.14));
+        rawOver += discShift;
+      } else if (p.projDiff > 0 && rawOver <= 0.50) {
         rawOver = 0.50 + 0.66 * Math.max(paramOver - 0.50, 0.018);
       } else if (p.projDiff < 0 && rawOver >= 0.50) {
         rawOver = 0.50 - 0.66 * Math.max(0.50 - paramOver, 0.018);
       }
 
-      p.blendedOver = Number(Math.min(Math.max(rawOver, 0.315), 0.685).toFixed(4));
+      p.blendedOver = Number(Math.min(Math.max(rawOver, 0.05), 0.95).toFixed(4));
       p.blendedUnder = Number((1.0 - p.blendedOver).toFixed(4));
 
       const ltNorm = String(p.lineType || 'standard').toLowerCase();
       const legFactor = ltNorm === 'goblin' ? 0.65 : (ltNorm === 'demon' ? 0.95 : 1.0);
       p.legFactor = legFactor;
-      p.recommendedSide = (ltNorm === 'goblin' || ltNorm === 'demon') ? 'MORE' : (p.projDiff >= 0 ? 'MORE' : 'LESS');
+      p.recommendedSide = (ltNorm === 'goblin' || ltNorm === 'demon') ? 'MORE' : (p.blendedOver >= 0.50 ? 'MORE' : 'LESS');
       p.hitProb = p.recommendedSide === 'MORE' ? p.blendedOver : p.blendedUnder;
       // Payout-adjusted EV% accounts for discounted Goblin (~0.68x) and boosted Demon (~1.45x) multipliers
       p.edge = Number(((p.hitProb * legFactor - breakeven) * 100).toFixed(2));
