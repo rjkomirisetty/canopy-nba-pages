@@ -878,14 +878,19 @@
       const corsProxy1 = ['https:', '', 'corsproxy.io', '?'].join('/') + encodeURIComponent(partnerEndpoint);
       const corsProxy2 = ['https:', '', 'api.allorigins.win', 'raw?url='].join('/') + encodeURIComponent(partnerEndpoint);
 
-      const candidateUrls = [localProxy, partnerEndpoint, directEndpoint, corsProxy1, corsProxy2];
+      const isLocalHost = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      const candidateUrls = isLocalHost
+        ? [localProxy, partnerEndpoint, directEndpoint, corsProxy1, corsProxy2]
+        : [partnerEndpoint, directEndpoint, corsProxy1, corsProxy2];
       let payload = null;
       let winningGateway = '';
 
       for (let i = 0; i < candidateUrls.length; i++) {
         const u = candidateUrls[i];
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
         try {
-          const r = await fetch(u, { headers: { 'Accept': 'application/json' } });
+          const r = await fetch(u, { headers: { 'Accept': 'application/json' }, signal: ctrl ? ctrl.signal : undefined });
           if (r && r.ok) {
             const j = await r.json();
             if (j && Array.isArray(j.data) && j.data.length > 0) {
@@ -895,6 +900,9 @@
             }
           }
         } catch (e) {}
+        finally {
+          if (timer) clearTimeout(timer);
+        }
       }
 
       if (!payload || !Array.isArray(payload.data)) return [];
@@ -979,7 +987,7 @@
       return livePpItems;
     }
 
-    async function fetchSlateForDate(dateStr) {
+    async function fetchSlateForDate(dateStr, opts = {}) {
       const yyyymmdd = dateStr.replace(/-/g, '').trim();
       const statusBadge = document.getElementById('liveStatusBadge');
       statusBadge.textContent = `⟳ Scraping 5 Sources for ${dateStr}...`;
@@ -1238,15 +1246,18 @@
         setSourceBadge(5, `5. Rosters: 0 Teams`, false);
       }
 
-      // 3. Load Backend Slate (/api/slate?date=... first, then ./live_slate.json)
+      // 3. Load Backend Slate (/api/slate?date=... on localhost, ./live_slate.json on GitHub Pages)
       let backendSlateBlock = null;
-      try {
-        const apiResp = await fetch(`/api/slate?date=${encodeURIComponent(dateStr)}&ts=${Date.now()}`);
-        if (apiResp.ok) {
-          backendSlateBlock = await apiResp.json();
-          logScraperEvent(`[Backend API] Loaded /api/slate?date=${dateStr} (${backendSlateBlock.props_count || 0} props).`);
-        }
-      } catch (e) {}
+      const isLocalSrv = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      if (isLocalSrv) {
+        try {
+          const apiResp = await fetch(`/api/slate?date=${encodeURIComponent(dateStr)}&ts=${Date.now()}`);
+          if (apiResp.ok) {
+            backendSlateBlock = await apiResp.json();
+            logScraperEvent(`[Backend API] Loaded /api/slate?date=${dateStr} (${backendSlateBlock.props_count || 0} props).`);
+          }
+        } catch (e) {}
+      }
 
       if (!backendSlateBlock) {
         try {
@@ -1256,6 +1267,22 @@
             backendSlateBlock = (slateData && slateData.slates_by_date && slateData.slates_by_date[dateStr])
               ? slateData.slates_by_date[dateStr]
               : (slateData && slateData.date === dateStr ? slateData : null);
+
+            // Auto-advance to tomorrow ET on initial load if today's games already tipped off (0 props) and tomorrow's live board is posted
+            if (!opts.manualDateSelect && opts.allowAutoAdvance && backendSlateBlock && (backendSlateBlock.props_count || 0) === 0 && slateData && slateData.slates_by_date) {
+              const tomorrowIso = addDaysIso(dateStr, 1);
+              const tmrBlock = slateData.slates_by_date[tomorrowIso];
+              if (tmrBlock && (tmrBlock.props_count || 0) > 0) {
+                logScraperEvent(`[Auto-Rollover] ${dateStr} has 0 open PrizePicks props; switching to tomorrow's live slate (${tomorrowIso}: ${tmrBlock.props_count} props).`);
+                appState.currentDate = tomorrowIso;
+                const di = document.getElementById('slateDateInput');
+                if (di) di.value = tomorrowIso;
+                renderDynamicDateStrip();
+                showToast(`Today's games are underway — switched to Tomorrow's live slate (${tomorrowIso}: ${tmrBlock.props_count} props)`);
+                return fetchSlateForDate(tomorrowIso, { manualDateSelect: true });
+              }
+            }
+
             if (backendSlateBlock) {
               logScraperEvent(`[Static Snapshot] Loaded live_slate.json for ${dateStr} (${backendSlateBlock.props_count || 0} props).`);
             }
@@ -1349,20 +1376,28 @@
         });
       }
 
-      // 3C. Query Live PrizePicks API directly for real-time line updates
-      const liveBrowserPp = await fetchLivePrizePicksBoard(dateStr, scrapedGames);
-      const livePpMapByKey = {};
-      liveBrowserPp.forEach(item => {
-        const k = `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${(item.lineType || 'standard').toLowerCase()}`;
-        livePpMapByKey[k] = item;
-      });
-      appState.livePpStandardMap = livePpMapByKey;
-
-      buildMergedPropsForDate(dateStr, engineProps, liveBrowserPp);
-
-      const activePropCount = appState.props.filter(p => p.playerStatus !== 'OUT' && p.hitProb != null).length;
-      statusBadge.textContent = `● ${dateStr} ET: ${scrapedGames.length} Games • ${activePropCount} Live Props • ${appState.injuries.length} Injuries`;
+      // Render backend/snapshot props immediately so UI is instant
+      buildMergedPropsForDate(dateStr, engineProps, []);
+      const initActiveCount = appState.props.filter(p => p.playerStatus !== 'OUT' && p.hitProb != null).length;
+      statusBadge.textContent = `● ${dateStr} ET: ${scrapedGames.length} Games • ${initActiveCount} Live Props • ${appState.injuries.length} Injuries`;
       renderInjuryBannerAndTab();
+
+      // 3C. Query Live PrizePicks API in background for real-time line updates
+      try {
+        const liveBrowserPp = await fetchLivePrizePicksBoard(dateStr, scrapedGames);
+        if (liveBrowserPp && liveBrowserPp.length > 0) {
+          const livePpMapByKey = {};
+          liveBrowserPp.forEach(item => {
+            const k = `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${(item.lineType || 'standard').toLowerCase()}`;
+            livePpMapByKey[k] = item;
+          });
+          appState.livePpStandardMap = livePpMapByKey;
+          buildMergedPropsForDate(dateStr, engineProps, liveBrowserPp);
+          const updatedCount = appState.props.filter(p => p.playerStatus !== 'OUT' && p.hitProb != null).length;
+          statusBadge.textContent = `● ${dateStr} ET: ${scrapedGames.length} Games • ${updatedCount} Live Props • ${appState.injuries.length} Injuries`;
+          renderInjuryBannerAndTab();
+        }
+      } catch (e) {}
     }
 
     function buildMergedPropsForDate(dateStr, engineProps, liveBrowserPp) {
@@ -1659,9 +1694,13 @@
       const lessCount = stdFiltered.filter(p => p.recommendedSide === 'LESS').length;
       const totalActive = moreCount + lessCount;
       const splitEl = document.getElementById('boardSplitBadge');
-      if (splitEl && totalActive > 0) {
-        const morePct = Math.round((moreCount / totalActive) * 100);
-        splitEl.textContent = `⚖️ ${moreCount} MORE (${morePct}%) / ${lessCount} LESS (${100 - morePct}%)`;
+      if (splitEl) {
+        if (totalActive > 0) {
+          const morePct = Math.round((moreCount / totalActive) * 100);
+          splitEl.textContent = `⚖️ ${moreCount} MORE (${morePct}%) / ${lessCount} LESS (${100 - morePct}%)`;
+        } else {
+          splitEl.textContent = `⚖️ 0 MORE / 0 LESS`;
+        }
       }
       const basePool = appState.props.filter(p => {
         const lt = (p.lineType || 'standard').toLowerCase();
@@ -2374,7 +2413,7 @@
       appState.currentDate = val;
       appState.selectedMatchup = 'ALL';
       renderDynamicDateStrip();
-      fetchSlateForDate(val);
+      fetchSlateForDate(val, { manualDateSelect: true });
     }
 
     function setDatePreset(val) {
@@ -2442,7 +2481,7 @@
       const dateInput = document.getElementById('slateDateInput');
       if (dateInput) dateInput.value = todayIso;
       renderDynamicDateStrip();
-      fetchSlateForDate(appState.currentDate);
+      fetchSlateForDate(appState.currentDate, { allowAutoAdvance: true });
 
       if (appState.autoPollTimer) clearInterval(appState.autoPollTimer);
       appState.autoPollTimer = setInterval(() => {
