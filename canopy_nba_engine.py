@@ -1,28 +1,26 @@
 #!/usr/bin/env python3
 """
-Canopy NBA V2.5 (Argon-v2.5) — Live ESPN Game-Log Ingest, Live PrizePicks & Prop Engine
-=======================================================================================
-Key architectural guarantees:
-1. Genuine Live Data Ingest for ANY Date (`date_str` in US Eastern Time):
-   - Fetches live NBA schedule & game odds from ESPN Scoreboard API (`?dates=YYYYMMDD`).
-   - Fetches live 30-team injuries & active team rosters from ESPN APIs in parallel.
-   - Fetches real player game-by-game box scores from ESPN's Athlete Gamelog API
-     (`/apis/common/v3/sports/basketball/nba/athletes/{id}/gamelog`), computing exact
-     per-game `PRA = PTS + REB + AST`, `PR`, `PA`, `RA`, minutes, usage rate, and 3PA.
-   - Fetches live NBA projections from PrizePicks (`partner-api.prizepicks.com`) with
-     proper browser headers, separating `standard` lines from `goblin`/`demon` alt lines
-     and excluding promos/flash sales.
-2. Zero Fake / Hardcoded / Synthetic Data:
-   - No hardcoded schedules, static injury lists, fake 10-game logs, or synthetic `.5` hooks.
-   - If a PrizePicks line or ESPN gamelog or sportsbook line is unavailable, it is marked
-     explicitly as unavailable (`None` / `has_market_odds: False`) — never invented.
-3. Valid American Odds Averaging:
-   - Averages American odds in implied-probability space and converts back to valid
-     American odds (`<= -100` or `>= +100`), preventing impossible odds like `-39` or `-4`.
-4. Exact Student-t CDF & Empirical Walk-Forward Backtest:
-   - Exact regularized incomplete beta function I_x(a, b) for Student-t CDF (df=7),
-     Negative Binomial (Rebounds/Assists), and Beta-Binomial (3-PT Made).
-   - Strict pre-game walk-forward backtest fitting optimal shrinkage lambda*.
+Canopy NBA V2.6 (Argon-ML) — Live ESPN Game-Log Ingest, Ridge ML Minutes & Stat Engine,
+Isotonic Calibration & Pre-Tip Grading Ledger
+=========================================================================================
+1. Zero Fake / Hardcoded / Synthetic Data:
+   - Fetches live NBA schedule & game odds from ESPN Scoreboard API.
+   - Fetches live 30-team standings (Points For / Points Against) for opponent defense.
+   - Fetches live 30-team injuries & active team rosters from ESPN APIs.
+   - Fetches real player game-by-game box scores + dates + home/away from ESPN Gamelog API.
+   - Fetches live NBA projections from PrizePicks (`partner-api.prizepicks.com`), separating
+     `standard` lines from `goblin`/`demon` alt lines and excluding promos/flash sales.
+2. Pure-Python ML Engine (Zero External Dependencies):
+   - Ridge Regression Minutes Model (trained walk-forward on expanding min, L5/L3 min,
+     minutes volatility, home/away, and back-to-back rest).
+   - Position-weighted teammate injury redistribution for live projections.
+   - Per-stat Ridge Regression models + opponent defensive matchup multiplier.
+   - Exact Student-t CDF (df=7), Negative Binomial, and Beta-Binomial distributions.
+   - Chronological walk-forward backtest benchmarking Ridge ML vs. simple baseline
+     (Brier score, Log Loss, MAE, Hit Rate, Flat-Stake ROI) + Isotonic PAVA calibration.
+3. Pre-Tip Prediction & Auto-Grading Ledger (`predictions_ledger.json`):
+   - Snapshots pre-tip standard predictions and auto-grades them against real ESPN
+     box scores once games complete, preventing survivorship bias.
 """
 
 import argparse
@@ -31,7 +29,6 @@ import json
 import math
 import os
 import random
-import sys
 import unicodedata
 import urllib.error
 import urllib.request
@@ -39,8 +36,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-MODEL_VERSION = "Canopy-Argon-v2.5"
+MODEL_VERSION = "Canopy-Argon-v2.6-ML"
 ET_ZONE = ZoneInfo("America/New_York")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_LEDGER_PATH = os.path.join(BASE_DIR, "predictions_ledger.json")
 
 CANONICAL_TEAM_MAP = {
     "GSW": "GS", "NOP": "NO", "NYK": "NY", "SAS": "SA",
@@ -86,12 +85,20 @@ def to_espn_slug(abbr: str) -> str:
 def normalize_player_key(name: str) -> str:
     s = unicodedata.normalize("NFD", str(name or ""))
     s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
-    # Strip common suffixes like Jr., Sr., II, III for robust cross-source matching
     cleaned = s.lower().strip()
     for suffix in (" jr.", " sr.", " iii", " ii", " iv"):
         if cleaned.endswith(suffix):
             cleaned = cleaned[: -len(suffix)].strip()
     return cleaned
+
+
+def pos_group(pos: str) -> str:
+    p = str(pos or "").upper()
+    if "C" in p and "G" not in p:
+        return "C"
+    if "G" in p:
+        return "G"
+    return "F"
 
 
 def http_get_json(url: str, timeout: float = 8.0, extra_headers: Optional[Dict[str, str]] = None) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
@@ -118,7 +125,108 @@ def http_get_json(url: str, timeout: float = 8.0, extra_headers: Optional[Dict[s
 
 
 # =============================================================================
-# 1. EXACT STATISTICAL DISTRIBUTIONS & AMERICAN ODDS MATH
+# 1. PURE-PYTHON RIDGE REGRESSION & ISOTONIC CALIBRATION (PAVA)
+# =============================================================================
+def fit_ridge_regression(X: List[List[float]], y: List[float], alpha: float = 5.0) -> Optional[List[float]]:
+    """
+    Solves (X^T X + alpha * I_reg) w = X^T y via Gauss-Jordan elimination.
+    Does not regularize the intercept term (index 0).
+    """
+    n = len(X)
+    if n < 12 or not X[0]:
+        return None
+    d = len(X[0])
+
+    A = [[0.0] * d for _ in range(d)]
+    b = [0.0] * d
+
+    for row, target in zip(X, y):
+        for i in range(d):
+            b[i] += row[i] * target
+            ri = row[i]
+            for j in range(i, d):
+                A[i][j] += ri * row[j]
+
+    for i in range(d):
+        for j in range(i):
+            A[i][j] = A[j][i]
+        if i > 0:
+            A[i][i] += alpha
+        else:
+            A[i][i] += 1e-6
+
+    # Augment [A | b]
+    aug = [A[i][:] + [b[i]] for i in range(d)]
+    for col in range(d):
+        piv = max(range(col, d), key=lambda r: abs(aug[r][col]))
+        if abs(aug[piv][col]) < 1e-10:
+            return None
+        aug[col], aug[piv] = aug[piv], aug[col]
+        div = aug[col][col]
+        for j in range(col, d + 1):
+            aug[col][j] /= div
+        for r in range(d):
+            if r != col and aug[r][col] != 0.0:
+                fac = aug[r][col]
+                for j in range(col, d + 1):
+                    aug[r][j] -= fac * aug[col][j]
+
+    return [aug[i][d] for i in range(d)]
+
+
+def predict_ridge(weights: Optional[List[float]], x: List[float], fallback: float) -> float:
+    if not weights or len(weights) != len(x):
+        return fallback
+    val = sum(w * xi for w, xi in zip(weights, x))
+    if math.isnan(val) or math.isinf(val):
+        return fallback
+    return val
+
+
+def fit_isotonic_pava(probs: List[float], outcomes: List[float]) -> List[Tuple[float, float]]:
+    """
+    Pool-Adjacent-Violators Algorithm (PAVA) for non-parametric isotonic
+    probability calibration. Returns sorted (raw_prob, calibrated_prob) knots.
+    """
+    if len(probs) < 30:
+        return []
+    pairs = sorted(zip(probs, outcomes), key=lambda t: t[0])
+    blocks: List[List[float]] = []  # [sum_y, count, min_x, max_x]
+    for px, py in pairs:
+        blocks.append([py, 1.0, px, px])
+        while len(blocks) >= 2:
+            b1 = blocks[-2]
+            b2 = blocks[-1]
+            if (b1[0] / b1[1]) > (b2[0] / b2[1]):
+                b1[0] += b2[0]
+                b1[1] += b2[1]
+                b1[3] = b2[3]
+                blocks.pop()
+            else:
+                break
+    return [(0.5 * (b[2] + b[3]), max(0.02, min(0.98, b[0] / b[1]))) for b in blocks]
+
+
+def apply_isotonic_knots(p_raw: float, knots: List[Tuple[float, float]]) -> float:
+    if not knots:
+        return p_raw
+    if p_raw <= knots[0][0]:
+        return knots[0][1]
+    if p_raw >= knots[-1][0]:
+        return knots[-1][1]
+    for i in range(1, len(knots)):
+        x0, y0 = knots[i - 1]
+        x1, y1 = knots[i]
+        if x0 <= p_raw <= x1:
+            if x1 == x0:
+                return y1
+            t = (p_raw - x0) / (x1 - x0)
+            return y0 + t * (y1 - y0)
+    return p_raw
+
+
+# =============================================================================
+# 2. EXACT STATISTICAL DISTRIBUTIONS & AMERICAN ODDS MATH
 # =============================================================================
 def american_to_implied(odds: Optional[int]) -> float:
     if odds is None or odds == 0:
@@ -129,10 +237,6 @@ def american_to_implied(odds: Optional[int]) -> float:
 
 
 def implied_to_american(prob: float) -> int:
-    """
-    Converts an implied probability in (0, 1) to valid American odds
-    (strictly <= -100 or >= +100, never in (-100, +100)).
-    """
     p = max(0.001, min(0.999, float(prob)))
     if p >= 0.5:
         val = int(round(-100.0 * p / (1.0 - p)))
@@ -142,10 +246,6 @@ def implied_to_american(prob: float) -> int:
 
 
 def average_american_odds(odds_list: List[int]) -> Optional[int]:
-    """
-    Averages American odds via implied probabilities so impossible odds
-    between -100 and +100 (e.g. -39, -4) are never produced.
-    """
     valid = [int(o) for o in odds_list if o is not None and (o <= -100 or o >= 100)]
     if not valid:
         return None
@@ -160,10 +260,6 @@ def normal_cdf(x: float, mean: float = 0.0, std_dev: float = 1.0) -> float:
 
 
 def reg_incomplete_beta(x: float, a: float, b: float) -> float:
-    """
-    Exact regularized incomplete beta function I_x(a, b) via Lentz's continued
-    fraction algorithm (accurate to 1e-12). Used for the exact Student-t CDF.
-    """
     if x <= 0.0:
         return 0.0
     if x >= 1.0:
@@ -264,11 +360,6 @@ def compute_stat_specific_over_prob(stat_type: str, line: float, projected: floa
 
 
 def compute_verified_market(books: Optional[Dict[str, Dict[str, Any]]], pp_line: float, std_dev: float) -> Dict[str, Any]:
-    """
-    Computes de-vigged consensus market probability ONLY when genuine sportsbook
-    quotes exist. If `books` is None or empty, returns `has_market_odds: False` and
-    `None` for book fields so the model never invents circular odds.
-    """
     if not books:
         return {
             "has_market_odds": False,
@@ -279,11 +370,7 @@ def compute_verified_market(books: Optional[Dict[str, Dict[str, Any]]], pp_line:
             "under_odds": None
         }
 
-    lines = []
-    implied_means = []
-    over_odds_list = []
-    under_odds_list = []
-
+    lines, implied_means, over_odds_list, under_odds_list = [], [], [], []
     for _, q in books.items():
         b_line = float(q["line"])
         o_odds = int(q["over"])
@@ -300,28 +387,20 @@ def compute_verified_market(books: Optional[Dict[str, Dict[str, Any]]], pp_line:
     consensus_line = round(sum(lines) / len(lines) * 2.0) / 2.0
     consensus_mean = sum(implied_means) / len(implied_means)
     devig_over_at_pp = 1.0 - normal_cdf(pp_line, consensus_mean, std_dev)
-    avg_o = average_american_odds(over_odds_list)
-    avg_u = average_american_odds(under_odds_list)
-
     return {
         "has_market_odds": True,
         "consensus_line": consensus_line,
         "discrepancy": round(consensus_line - pp_line, 1),
         "devig_over": round(devig_over_at_pp, 4),
-        "over_odds": avg_o,
-        "under_odds": avg_u
+        "over_odds": average_american_odds(over_odds_list),
+        "under_odds": average_american_odds(under_odds_list)
     }
 
 
 # =============================================================================
-# 2. LIVE PRIZEPICKS PROJECTIONS INGEST (Standard + Tagged Goblin/Demon)
+# 3. LIVE PRIZEPICKS PROJECTIONS INGEST
 # =============================================================================
 def parse_prizepicks_payload(payload: Dict[str, Any], include_alt_lines: bool = True) -> List[Dict[str, Any]]:
-    """
-    Parses PrizePicks JSON:API payload (`data` + `included`) into normalized NBA
-    projection dicts. Excludes promos / flash sales. Keeps `standard` lines and
-    optionally `goblin` / `demon` lines tagged by `line_type`.
-    """
     data_items = payload.get("data") or []
     included = payload.get("included") or []
 
@@ -401,10 +480,6 @@ def parse_prizepicks_payload(payload: Dict[str, Any], include_alt_lines: bool = 
 
 
 def fetch_prizepicks_nba_live(include_alt_lines: bool = True) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """
-    Fetches live NBA projections from PrizePicks with proper browser headers and
-    fallback endpoints. Never invents synthetic lines if upstream is unavailable.
-    """
     urls = [
         "/".join(["https:", "", "partner-api.prizepicks.com", "projections?league_id=7&per_page=1000&single_stat=true"]),
         "/".join(["https:", "", "api.prizepicks.com", "projections?league_id=7&per_page=1000&single_stat=true"]),
@@ -432,10 +507,7 @@ def fetch_prizepicks_nba_live(include_alt_lines: bool = True) -> Tuple[List[Dict
                 "retrieved_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "error": None,
             }
-        if err:
-            last_err = err
-        else:
-            last_err = "Upstream returned empty projections list"
+        last_err = err or "Upstream returned empty projections list"
 
     return [], {
         "available": False,
@@ -449,8 +521,40 @@ def fetch_prizepicks_nba_live(include_alt_lines: bool = True) -> Tuple[List[Dict
 
 
 # =============================================================================
-# 3. LIVE ESPN SCHEDULE, INJURIES, ROSTERS & ATHLETE GAMELOG INGESTION
+# 4. LIVE ESPN STANDINGS, SCHEDULE, INJURIES, ROSTERS & GAMELOG INGESTION
 # =============================================================================
+def fetch_team_standings_stats() -> Dict[str, Dict[str, float]]:
+    """
+    Fetches live 30-team Points For / Points Against from ESPN v2 standings to
+    compute an opponent defensive matchup multiplier (`def_mult`).
+    """
+    url = "/".join(["https:", "", "site.api.espn.com", "apis/v2/sports/basketball/nba/standings"])
+    data, _ = http_get_json(url, timeout=8.0)
+    if not data:
+        return {}
+
+    raw_teams: Dict[str, Dict[str, float]] = {}
+    for conf in data.get("children", []):
+        for entry in (conf.get("standings") or {}).get("entries", []):
+            abbr = normalize_team_abbr((entry.get("team") or {}).get("abbreviation", ""))
+            if not abbr:
+                continue
+            stats_map = {s.get("name"): float(s.get("value", 0.0)) for s in entry.get("stats", []) if s.get("value") is not None}
+            avg_pa = stats_map.get("avgPointsAgainst")
+            avg_pf = stats_map.get("avgPointsFor")
+            if avg_pa and avg_pa > 80.0:
+                raw_teams[abbr] = {"avg_pa": avg_pa, "avg_pf": avg_pf or avg_pa}
+
+    if not raw_teams:
+        return {}
+    league_avg_pa = sum(v["avg_pa"] for v in raw_teams.values()) / len(raw_teams)
+    for abbr, v in raw_teams.items():
+        # Damped defensive multiplier (0.93 to 1.07)
+        ratio = v["avg_pa"] / max(90.0, league_avg_pa)
+        v["def_mult"] = round(max(0.93, min(1.07, 1.0 + 0.65 * (ratio - 1.0))), 4)
+    return raw_teams
+
+
 def fetch_espn_schedule_live(date_str: str) -> Tuple[List[Dict[str, Any]], bool]:
     clean_date = date_str.replace("-", "").strip()
     url = "/".join(["https:", "", "site.api.espn.com", f"apis/site/v2/sports/basketball/nba/scoreboard?dates={clean_date}"])
@@ -534,6 +638,7 @@ def fetch_live_injuries_and_rosters(teams: List[str]) -> Tuple[Dict[str, List[Di
                 a_name = ath.get("displayName")
                 if not a_name:
                     continue
+                pos = (ath.get("position") or {}).get("abbreviation", "G/F")
                 raw_st = str(item.get("status", "Out")).upper()
                 norm_st = "OUT"
                 if "QUESTIONABLE" in raw_st or "DAY-TO-DAY" in raw_st or "GTD" in raw_st:
@@ -545,6 +650,7 @@ def fetch_live_injuries_and_rosters(teams: List[str]) -> Tuple[Dict[str, List[Di
                 injuries_map[normalize_player_key(a_name)] = {
                     "name": a_name,
                     "team": t_abbr,
+                    "pos": pos,
                     "status": norm_st,
                     "detail": (item.get("details", {}) or {}).get("type", "Injury"),
                     "comment": item.get("shortComment") or norm_st
@@ -575,6 +681,7 @@ def fetch_live_injuries_and_rosters(teams: List[str]) -> Tuple[Dict[str, List[Di
                 injuries_map[normalize_player_key(a_name)] = {
                     "name": a_name,
                     "team": t_code,
+                    "pos": pos,
                     "status": norm_st,
                     "detail": "Roster Injury Designation",
                     "comment": ath_injs[0].get("shortComment") or norm_st
@@ -591,7 +698,7 @@ def fetch_live_injuries_and_rosters(teams: List[str]) -> Tuple[Dict[str, List[Di
     return rosters_by_team, injuries_map, any_live
 
 
-def fetch_player_gamelog_live(athlete_id: str) -> Optional[Dict[str, Any]]:
+def fetch_player_gamelog_live(athlete_id: str, team_standings: Optional[Dict[str, Dict[str, float]]] = None) -> Optional[Dict[str, Any]]:
     url = "/".join(["https:", "", "site.web.api.espn.com", f"apis/common/v3/sports/basketball/nba/athletes/{athlete_id}/gamelog"])
     data, _ = http_get_json(url, timeout=7.0)
     if not data:
@@ -610,21 +717,26 @@ def fetch_player_gamelog_live(athlete_id: str) -> Optional[Dict[str, Any]]:
     idx_to = labels.index("TO") if "TO" in labels else 12
     idx_pts = labels.index("PTS") if "PTS" in labels else 13
 
+    events_meta = data.get("events") or {}
     reg_events = []
     for st in data.get("seasonTypes", []):
         if "Regular Season" in str(st.get("displayName", "")):
             for cat in st.get("categories", []):
                 for ev in cat.get("events", []):
                     if isinstance(ev, dict) and isinstance(ev.get("stats"), list):
-                        reg_events.append(ev["stats"])
+                        ev_id = str(ev.get("eventId", ""))
+                        reg_events.append((ev_id, ev["stats"]))
 
     if len(reg_events) < 3:
         return None
 
-    reg_events.reverse()
+    reg_events.reverse()  # Oldest -> newest
 
     games_parsed = []
-    for row in reg_events:
+    games_by_date: Dict[str, Dict[str, float]] = {}
+    prev_et_date: Optional[datetime] = None
+
+    for ev_id, row in reg_events:
         try:
             min_v = float(str(row[idx_min]).split(":")[0])
             if min_v <= 0:
@@ -650,7 +762,36 @@ def fetch_player_gamelog_live(athlete_id: str) -> Optional[Dict[str, Any]]:
             to_v = float(row[idx_to])
             est_usg = min(42.0, max(10.0, 100.0 * (fga_v + 0.44 * fta_v + to_v) / (2.05 * max(8.0, min_v))))
 
-            games_parsed.append({
+            meta = events_meta.get(ev_id, {}) if isinstance(events_meta, dict) else {}
+            g_date_raw = meta.get("gameDate", "")
+            et_date_str = ""
+            rest_days = 2
+            is_b2b = 0.0
+            if g_date_raw:
+                try:
+                    dt = datetime.fromisoformat(str(g_date_raw).replace("Z", "+00:00")).astimezone(ET_ZONE)
+                    et_date_str = dt.strftime("%Y-%m-%d")
+                    dt_day = datetime(dt.year, dt.month, dt.day)
+                    if prev_et_date is not None:
+                        rest_days = max(1, (dt_day - prev_et_date).days)
+                        is_b2b = 1.0 if rest_days == 1 else 0.0
+                    prev_et_date = dt_day
+                except Exception:
+                    pass
+
+            is_home = 1.0 if str(meta.get("atVs", "vs")).lower().strip() == "vs" else 0.0
+            opp_abbr = normalize_team_abbr(((meta.get("opponent") or {}).get("abbreviation")) or "")
+            opp_def_mult = 1.0
+            if team_standings and opp_abbr in team_standings:
+                opp_def_mult = float(team_standings[opp_abbr].get("def_mult", 1.0))
+
+            g_obj = {
+                "et_date": et_date_str,
+                "is_home": is_home,
+                "is_b2b": is_b2b,
+                "rest_days": rest_days,
+                "opp_abbr": opp_abbr,
+                "opp_def_mult": opp_def_mult,
                 "min": min_v,
                 "pts": pts_v,
                 "reb": reb_v,
@@ -662,7 +803,10 @@ def fetch_player_gamelog_live(athlete_id: str) -> Optional[Dict[str, Any]]:
                 "pa": pa_v,
                 "ra": ra_v,
                 "usg": est_usg
-            })
+            }
+            games_parsed.append(g_obj)
+            if et_date_str:
+                games_by_date[et_date_str] = g_obj
         except Exception:
             continue
 
@@ -672,10 +816,13 @@ def fetch_player_gamelog_live(athlete_id: str) -> Optional[Dict[str, Any]]:
     n = len(games_parsed)
     l10 = games_parsed[-10:]
     l5 = games_parsed[-5:]
+    last_date_str = games_parsed[-1].get("et_date", "")
 
     return {
         "games_played": n,
         "all_games": games_parsed,
+        "games_by_date": games_by_date,
+        "last_game_et_date": last_date_str,
         "season_min": round(sum(g["min"] for g in games_parsed) / n, 1),
         "l5_min": round(sum(g["min"] for g in l5) / len(l5), 1),
         "usg": round(sum(g["usg"] for g in games_parsed) / n, 1),
@@ -700,19 +847,121 @@ def fetch_player_gamelog_live(athlete_id: str) -> Optional[Dict[str, Any]]:
 
 
 # =============================================================================
-# 4. WALK-FORWARD HISTORICAL BACKTEST & BRIER SHRINKAGE FITTING
+# 5. RIDGE ML MINUTES & STAT MODELS + WALK-FORWARD BENCHMARK + PAVA
 # =============================================================================
+def _build_minutes_features(history: List[Dict[str, Any]], is_home: float, is_b2b: float) -> Tuple[List[float], float]:
+    mins = [g["min"] for g in history]
+    n = len(mins)
+    s_min = sum(mins) / n
+    l5_min = sum(mins[-5:]) / min(5, n)
+    l3_min = sum(mins[-3:]) / min(3, n)
+    var = sum((m - s_min) ** 2 for m in mins) / max(1, n - 1)
+    min_std = math.sqrt(var)
+    fallback = round(0.60 * s_min + 0.40 * l5_min, 2)
+    return [1.0, s_min, l5_min, l3_min, min_std, is_home, is_b2b], fallback
+
+
+def train_minutes_and_stat_models(player_logs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Trains pure-Python Ridge Regression models on strict expanding-window
+    historical features (zero look-ahead leakage) across all fetched ESPN logs:
+    1) Minutes prediction model
+    2) Per-stat projection models for Points, Rebounds, Assists, PRA, 3-PT Made
+    """
+    min_X: List[List[float]] = []
+    min_y: List[float] = []
+
+    stat_fields = [
+        ("Points", "pts", 8.0),
+        ("Rebounds", "reb", 3.5),
+        ("Assists", "ast", 2.8),
+        ("Pts+Rebs+Asts", "pra", 14.0),
+        ("3-PT Made", "tpm", 1.2),
+    ]
+    stat_X: Dict[str, List[List[float]]] = {s[0]: [] for s in stat_fields}
+    stat_y: Dict[str, List[float]] = {s[0]: [] for s in stat_fields}
+
+    # First pass: collect minutes training samples
+    for p_entry in player_logs:
+        games = p_entry.get("all_games", [])
+        if len(games) < 6:
+            continue
+        for t in range(5, len(games)):
+            history = games[:t]
+            target = games[t]
+            feats, _ = _build_minutes_features(history, target.get("is_home", 0.5), target.get("is_b2b", 0.0))
+            min_X.append(feats)
+            min_y.append(float(target["min"]))
+
+    min_weights = fit_ridge_regression(min_X, min_y, alpha=25.0)
+
+    # Second pass: collect per-stat training samples using minutes model predictions
+    for p_entry in player_logs:
+        games = p_entry.get("all_games", [])
+        if len(games) < 6:
+            continue
+        for t in range(5, len(games)):
+            history = games[:t]
+            target = games[t]
+            m_feats, m_fb = _build_minutes_features(history, target.get("is_home", 0.5), target.get("is_b2b", 0.0))
+            exp_min = max(8.0, min(42.0, predict_ridge(min_weights, m_feats, m_fb)))
+            hist_min_sum = max(10.0, sum(g["min"] for g in history))
+            l10_hist = history[-10:]
+            l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
+
+            for stat_name, field, min_thresh in stat_fields:
+                vals = [float(g[field]) for g in history]
+                mean_val = sum(vals) / len(vals)
+                if mean_val < min_thresh:
+                    continue
+                s_rate = sum(vals) / hist_min_sum
+                l10_rate = sum(float(g[field]) for g in l10_hist) / l10_min_sum
+                l5_mean = sum(vals[-5:]) / min(5, len(vals))
+                opp_mult = float(target.get("opp_def_mult", 1.0))
+
+                s_feats = [
+                    1.0,
+                    exp_min * s_rate,
+                    exp_min * l10_rate,
+                    l5_mean,
+                    target.get("is_home", 0.5),
+                    target.get("is_b2b", 0.0),
+                    (opp_mult - 1.0) * mean_val,
+                ]
+                stat_X[stat_name].append(s_feats)
+                stat_y[stat_name].append(float(target[field]))
+
+    stat_weights = {
+        s_name: fit_ridge_regression(stat_X[s_name], stat_y[s_name], alpha=35.0)
+        for s_name, _, _ in stat_fields
+    }
+
+    return {
+        "minutes_weights": min_weights,
+        "minutes_samples": len(min_y),
+        "stat_weights": stat_weights,
+    }
+
+
 def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, Any]:
-    raw_records: List[Dict[str, Any]] = []
+    """
+    Chronological walk-forward evaluation comparing:
+    - Simple Baseline (expanding rate * simple minutes + L5)
+    - Ridge ML Minutes + Per-Stat + Matchup Model (trained strictly on chronological
+      first 60% of observations, tested out-of-sample on final 40%)
+    Also compares linear shrinkage lambda* vs. Isotonic Regression (PAVA) calibration.
+    """
     cv_map = {"Points": 0.21, "Rebounds": 0.28, "Assists": 0.30, "Pts+Rebs+Asts": 0.17, "3-PT Made": 0.39}
     stat_fields = [
-        ("Points", "pts"),
-        ("Rebounds", "reb"),
-        ("Assists", "ast"),
-        ("Pts+Rebs+Asts", "pra"),
-        ("3-PT Made", "tpm"),
+        ("Points", "pts", 8.0),
+        ("Rebounds", "reb", 3.5),
+        ("Assists", "ast", 2.8),
+        ("Pts+Rebs+Asts", "pra", 14.0),
+        ("3-PT Made", "tpm", 1.2),
     ]
 
+    # Collect chronological observations sorted by game_num / et_date
+    obs_list: List[Dict[str, Any]] = []
     for p_entry in player_logs:
         games = p_entry.get("all_games", [])
         if len(games) < 6:
@@ -725,91 +974,188 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             target = games[t]
             hist_min = sum(g["min"] for g in history) / len(history)
             l3_min = sum(g["min"] for g in history[-3:]) / 3.0
-            exp_min = round(0.65 * hist_min + 0.35 * l3_min, 1)
+            simple_exp_min = round(0.65 * hist_min + 0.35 * l3_min, 1)
+            m_feats, m_fb = _build_minutes_features(history, target.get("is_home", 0.5), target.get("is_b2b", 0.0))
             tpa_avg = sum(g["tpa"] for g in history) / len(history)
 
-            for stat_name, field in stat_fields:
-                vals = [float(g[field]) for g in history]
-                mean_val = sum(vals) / len(vals)
-                if stat_name == "Points" and mean_val < 8.0:
-                    continue
-                if stat_name == "Rebounds" and mean_val < 3.5:
-                    continue
-                if stat_name == "Assists" and mean_val < 2.8:
-                    continue
-                if stat_name == "Pts+Rebs+Asts" and mean_val < 14.0:
-                    continue
-                if stat_name == "3-PT Made" and mean_val < 1.2:
-                    continue
+            obs_list.append({
+                "sort_key": (target.get("et_date") or f"G{t:03d}", t),
+                "player": f"{p_name} ({p_team})",
+                "game_num": t + 1,
+                "history": history,
+                "target": target,
+                "m_feats": m_feats,
+                "m_fb": m_fb,
+                "simple_exp_min": simple_exp_min,
+                "tpa_avg": tpa_avg,
+            })
 
-                if stat_name == "3-PT Made":
-                    line = max(0.5, math.floor(mean_val - 0.12) + 0.5)
-                else:
-                    line = max(0.5, math.floor(mean_val) + 0.5)
-
-                actual_val = float(target[field])
-                if actual_val == line:
-                    continue
-
-                rate_per_min = sum(g[field] for g in history) / max(10.0, sum(g["min"] for g in history))
-                l5_vals = vals[-5:]
-                l5_mean = sum(l5_vals) / len(l5_vals)
-                proj = round(0.65 * (exp_min * rate_per_min) + 0.35 * l5_mean, 2)
-
-                emp_var = sum((x - mean_val) ** 2 for x in vals) / max(1, len(vals) - 1)
-                std_dev = 0.55 * math.sqrt(emp_var) + 0.45 * max(0.85, proj * cv_map[stat_name])
-
-                dist_over, dist_label = compute_stat_specific_over_prob(stat_name, line, proj, std_dev, tpa_avg)
-                hits_hist = sum(1 for x in vals if x > line)
-                emp_over = (hits_hist + 1.5) / (len(vals) + 3.0)
-                raw_over = 0.65 * dist_over + 0.35 * emp_over
-
-                outcome_over = 1.0 if actual_val > line else 0.0
-                raw_records.append({
-                    "player": f"{p_name} ({p_team})",
-                    "stat": stat_name,
-                    "dist": dist_label,
-                    "game_num": t + 1,
-                    "line": line,
-                    "exp_min": exp_min,
-                    "proj": round(proj, 1),
-                    "raw_over": raw_over,
-                    "actual": int(actual_val),
-                    "outcome_over": outcome_over
-                })
-
-    if not raw_records:
+    if len(obs_list) < 20:
         return {
             "fitted_shrinkage_lambda": 0.34,
+            "calibration_method": "linear_shrinkage",
+            "isotonic_knots": [],
             "total_predictions": 0,
             "hits": 0,
             "hit_rate": 0.0,
             "brier_score": 0.2500,
             "baseline_brier": 0.2500,
+            "ml_mae": 0.0,
+            "baseline_mae": 0.0,
+            "log_loss": 0.6931,
             "flat_stake_roi": 0.0,
             "by_category": [],
             "calibration_buckets": [],
             "recent_settled_log": []
         }
 
+    obs_list.sort(key=lambda r: r["sort_key"])
+    split_idx = int(len(obs_list) * 0.60)
+    train_obs = obs_list[:split_idx]
+    test_obs = obs_list[split_idx:]
+
+    # Train Ridge Minutes + Per-Stat models strictly on train_obs (first 60% chronologically)
+    min_X_tr = [o["m_feats"] for o in train_obs]
+    min_y_tr = [float(o["target"]["min"]) for o in train_obs]
+    min_w_tr = fit_ridge_regression(min_X_tr, min_y_tr, alpha=25.0)
+
+    stat_X_tr: Dict[str, List[List[float]]] = {s[0]: [] for s in stat_fields}
+    stat_y_tr: Dict[str, List[float]] = {s[0]: [] for s in stat_fields}
+    for o in train_obs:
+        history = o["history"]
+        target = o["target"]
+        exp_min = max(8.0, min(42.0, predict_ridge(min_w_tr, o["m_feats"], o["m_fb"])))
+        hist_min_sum = max(10.0, sum(g["min"] for g in history))
+        l10_hist = history[-10:]
+        l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
+        for s_name, field, min_thresh in stat_fields:
+            vals = [float(g[field]) for g in history]
+            mean_val = sum(vals) / len(vals)
+            if mean_val < min_thresh:
+                continue
+            s_rate = sum(vals) / hist_min_sum
+            l10_rate = sum(float(g[field]) for g in l10_hist) / l10_min_sum
+            l5_mean = sum(vals[-5:]) / min(5, len(vals))
+            opp_mult = float(target.get("opp_def_mult", 1.0))
+            stat_X_tr[s_name].append([
+                1.0, exp_min * s_rate, exp_min * l10_rate, l5_mean,
+                target.get("is_home", 0.5), target.get("is_b2b", 0.0), (opp_mult - 1.0) * mean_val
+            ])
+            stat_y_tr[s_name].append(float(target[field]))
+
+    stat_w_tr = {s[0]: fit_ridge_regression(stat_X_tr[s[0]], stat_y_tr[s[0]], alpha=35.0) for s in stat_fields}
+
+    # Evaluate strictly out-of-sample on test_obs (final 40% chronologically)
+    raw_records: List[Dict[str, Any]] = []
+    for o in test_obs:
+        history = o["history"]
+        target = o["target"]
+        exp_min = max(8.0, min(42.0, predict_ridge(min_w_tr, o["m_feats"], o["m_fb"])))
+        hist_min_sum = max(10.0, sum(g["min"] for g in history))
+        l10_hist = history[-10:]
+        l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
+
+        for stat_name, field, min_thresh in stat_fields:
+            vals = [float(g[field]) for g in history]
+            mean_val = sum(vals) / len(vals)
+            if mean_val < min_thresh:
+                continue
+
+            line = max(0.5, math.floor(mean_val - 0.12) + 0.5) if stat_name == "3-PT Made" else max(0.5, math.floor(mean_val) + 0.5)
+            actual_val = float(target[field])
+            if actual_val == line:
+                continue
+
+            s_rate = sum(vals) / hist_min_sum
+            l10_rate = sum(float(g[field]) for g in l10_hist) / l10_min_sum
+            l5_mean = sum(vals[-5:]) / min(5, len(vals))
+            opp_mult = float(target.get("opp_def_mult", 1.0))
+
+            baseline_proj = round(0.65 * (o["simple_exp_min"] * s_rate) + 0.35 * l5_mean, 2)
+            ml_feats = [
+                1.0, exp_min * s_rate, exp_min * l10_rate, l5_mean,
+                target.get("is_home", 0.5), target.get("is_b2b", 0.0), (opp_mult - 1.0) * mean_val
+            ]
+            ml_proj = max(0.2, round(predict_ridge(stat_w_tr.get(stat_name), ml_feats, baseline_proj), 2))
+
+            emp_var = sum((x - mean_val) ** 2 for x in vals) / max(1, len(vals) - 1)
+            std_dev = 0.55 * math.sqrt(emp_var) + 0.45 * max(0.85, ml_proj * cv_map[stat_name])
+
+            dist_over, dist_label = compute_stat_specific_over_prob(stat_name, line, ml_proj, std_dev, o["tpa_avg"])
+            base_dist_over, _ = compute_stat_specific_over_prob(stat_name, line, baseline_proj, std_dev, o["tpa_avg"])
+
+            hits_hist = sum(1 for x in vals if x > line)
+            emp_over = (hits_hist + 1.5) / (len(vals) + 3.0)
+            raw_over = 0.65 * dist_over + 0.35 * emp_over
+            base_raw_over = 0.65 * base_dist_over + 0.35 * emp_over
+
+            outcome_over = 1.0 if actual_val > line else 0.0
+            raw_records.append({
+                "player": o["player"],
+                "stat": stat_name,
+                "dist": dist_label,
+                "game_num": o["game_num"],
+                "line": line,
+                "exp_min": round(exp_min, 1),
+                "proj": round(ml_proj, 1),
+                "baseline_proj": round(baseline_proj, 1),
+                "raw_over": raw_over,
+                "base_raw_over": base_raw_over,
+                "actual": int(actual_val),
+                "outcome_over": outcome_over,
+            })
+
+    if not raw_records:
+        return {
+            "fitted_shrinkage_lambda": 0.34,
+            "calibration_method": "linear_shrinkage",
+            "isotonic_knots": [],
+            "total_predictions": 0,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "brier_score": 0.2500,
+            "baseline_brier": 0.2500,
+            "ml_mae": 0.0,
+            "baseline_mae": 0.0,
+            "log_loss": 0.6931,
+            "flat_stake_roi": 0.0,
+            "by_category": [],
+            "calibration_buckets": [],
+            "recent_settled_log": []
+        }
+
+    # Split test raw_records 50/50 chronologically for calibration fit vs final evaluation
+    cal_split = max(10, len(raw_records) // 2)
+    cal_fit = raw_records[:cal_split]
+    cal_eval = raw_records[cal_split:] if len(raw_records) > cal_split + 10 else raw_records
+
     best_lambda = 0.34
     best_brier = 999.0
     for step in range(6, 36):
         cand_lam = round(step * 0.02, 2)
-        b_sum = 0.0
-        for r in raw_records:
-            p_cal = 0.50 + cand_lam * (r["raw_over"] - 0.50)
-            b_sum += (p_cal - r["outcome_over"]) ** 2
-        b_mean = b_sum / len(raw_records)
+        b_mean = sum((0.50 + cand_lam * (r["raw_over"] - 0.50) - r["outcome_over"]) ** 2 for r in cal_fit) / len(cal_fit)
         if b_mean < best_brier:
             best_brier = b_mean
             best_lambda = cand_lam
 
+    iso_knots = fit_isotonic_pava([r["raw_over"] for r in cal_fit], [r["outcome_over"] for r in cal_fit])
+
+    lin_eval_brier = sum((0.50 + best_lambda * (r["raw_over"] - 0.50) - r["outcome_over"]) ** 2 for r in cal_eval) / len(cal_eval)
+    iso_eval_brier = (
+        sum((apply_isotonic_knots(r["raw_over"], iso_knots) - r["outcome_over"]) ** 2 for r in cal_eval) / len(cal_eval)
+        if iso_knots else 999.0
+    )
+    use_isotonic = bool(iso_knots and iso_eval_brier < lin_eval_brier)
+
+    ml_mae = round(sum(abs(r["proj"] - r["actual"]) for r in cal_eval) / len(cal_eval), 3)
+    baseline_mae = round(sum(abs(r["baseline_proj"] - r["actual"]) for r in cal_eval) / len(cal_eval), 3)
+    baseline_brier = round(sum((0.50 + best_lambda * (r["base_raw_over"] - 0.50) - r["outcome_over"]) ** 2 for r in cal_eval) / len(cal_eval), 4)
+
     actionable = []
-    for r in raw_records:
-        p_cal = 0.50 + best_lambda * (r["raw_over"] - 0.50)
+    for r in cal_eval:
+        p_cal = apply_isotonic_knots(r["raw_over"], iso_knots) if use_isotonic else (0.50 + best_lambda * (r["raw_over"] - 0.50))
         rec_side = "MORE" if p_cal >= 0.50 else "LESS"
-        hit_prob = p_cal if rec_side == "MORE" else (1.0 - p_cal)
+        hit_prob = max(0.02, min(0.98, p_cal if rec_side == "MORE" else (1.0 - p_cal)))
         won = (rec_side == "MORE" and r["outcome_over"] == 1.0) or (rec_side == "LESS" and r["outcome_over"] == 0.0)
         r_copy = dict(r)
         r_copy["p_cal"] = p_cal
@@ -820,34 +1166,39 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             actionable.append(r_copy)
 
     eval_pool = actionable if len(actionable) >= 20 else [
-        dict(r, p_cal=0.50 + best_lambda * (r["raw_over"] - 0.50),
-             rec_side="MORE" if r["raw_over"] >= 0.50 else "LESS",
-             hit_prob=round(max(0.50 + best_lambda * (r["raw_over"] - 0.50), 1.0 - (0.50 + best_lambda * (r["raw_over"] - 0.50))), 4),
-             won=(r["raw_over"] >= 0.50 and r["outcome_over"] == 1.0) or (r["raw_over"] < 0.50 and r["outcome_over"] == 0.0))
-        for r in raw_records
+        dict(
+            r,
+            p_cal=(apply_isotonic_knots(r["raw_over"], iso_knots) if use_isotonic else (0.50 + best_lambda * (r["raw_over"] - 0.50))),
+            rec_side="MORE" if r["raw_over"] >= 0.50 else "LESS",
+            hit_prob=round(max(0.50 + best_lambda * (r["raw_over"] - 0.50), 1.0 - (0.50 + best_lambda * (r["raw_over"] - 0.50))), 4),
+            won=(r["raw_over"] >= 0.50 and r["outcome_over"] == 1.0) or (r["raw_over"] < 0.50 and r["outcome_over"] == 0.0)
+        )
+        for r in cal_eval
     ]
 
     total_n = len(eval_pool)
     total_hits = sum(1 for r in eval_pool if r["won"])
     hit_rate = round((total_hits / max(1, total_n)) * 100.0, 2)
     brier_all = round(sum((r["hit_prob"] - (1.0 if r["won"] else 0.0)) ** 2 for r in eval_pool) / max(1, total_n), 4)
+    log_loss = round(
+        -sum((math.log(max(1e-6, r["hit_prob"])) if r["won"] else math.log(max(1e-6, 1.0 - r["hit_prob"]))) for r in eval_pool) / max(1, total_n),
+        4
+    )
     flat_roi = round(((total_hits * 1.9091 - total_n) / max(1, total_n)) * 100.0, 2)
 
     by_cat = []
-    for stat_name, _ in stat_fields:
+    for stat_name, _, _ in stat_fields:
         sub = [r for r in eval_pool if r["stat"] == stat_name]
         if not sub:
             continue
         c_hits = sum(1 for r in sub if r["won"])
-        c_hr = round((c_hits / len(sub)) * 100.0, 1)
-        c_brier = round(sum((r["hit_prob"] - (1.0 if r["won"] else 0.0)) ** 2 for r in sub) / len(sub), 4)
         by_cat.append({
             "stat": stat_name,
             "dist": sub[0]["dist"],
             "n": len(sub),
             "hits": c_hits,
-            "hitRate": c_hr,
-            "brier": c_brier
+            "hitRate": round((c_hits / len(sub)) * 100.0, 1),
+            "brier": round(sum((r["hit_prob"] - (1.0 if r["won"] else 0.0)) ** 2 for r in sub) / len(sub), 4)
         })
 
     bucket_defs = [
@@ -874,7 +1225,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
     settled_log = []
     for r in reversed(eval_pool[-24:]):
         settled_log.append({
-            "ts": f"Game #{r['game_num']} (Pre-Tip Walk-Forward)",
+            "ts": f"Game #{r['game_num']} (Out-of-Sample Walk-Forward)",
             "player": r["player"],
             "prop": f"{r['rec_side']} {r['line']} {r['stat']}",
             "ppLine": r["line"],
@@ -887,11 +1238,16 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
 
     return {
         "fitted_shrinkage_lambda": best_lambda,
+        "calibration_method": "isotonic_pava" if use_isotonic else "linear_shrinkage",
+        "isotonic_knots": [[round(x, 4), round(y, 4)] for x, y in iso_knots] if use_isotonic else [],
         "total_predictions": total_n,
         "hits": total_hits,
         "hit_rate": hit_rate,
         "brier_score": brier_all,
-        "baseline_brier": 0.2500,
+        "baseline_brier": baseline_brier,
+        "ml_mae": ml_mae,
+        "baseline_mae": baseline_mae,
+        "log_loss": log_loss,
         "flat_stake_roi": flat_roi,
         "by_category": by_cat,
         "calibration_buckets": cal_buckets,
@@ -900,7 +1256,135 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
 
 
 # =============================================================================
-# 5. CORRELATED MONTE CARLO SLIP SIMULATOR
+# 6. PRE-TIP PREDICTION & AUTO-GRADING LEDGER (`predictions_ledger.json`)
+# =============================================================================
+def update_predictions_ledger(
+    date_str: str,
+    props: List[Dict[str, Any]],
+    logs_by_player_key: Dict[str, Dict[str, Any]],
+    ledger_path: str = DEFAULT_LEDGER_PATH,
+) -> Dict[str, Any]:
+    """
+    1. Grades any unresolved past entries in `predictions_ledger.json` against
+       actual ESPN box scores (`games_by_date`).
+    2. Snapshots pre-game `standard` props for `date_str` (if not already logged).
+    3. Writes updated ledger atomically and returns summary stats.
+    """
+    stat_to_field = {
+        "Points": "pts",
+        "Rebounds": "reb",
+        "Assists": "ast",
+        "Pts+Rebs+Asts": "pra",
+        "3-PT Made": "tpm",
+        "Pts+Rebs": "pr",
+        "Pts+Asts": "pa",
+        "Rebs+Asts": "ra",
+    }
+
+    entries: Dict[str, Dict[str, Any]] = {}
+    if os.path.isfile(ledger_path):
+        try:
+            raw = json.loads(open(ledger_path, "r", encoding="utf-8").read())
+            for item in raw.get("entries", []):
+                if item.get("key"):
+                    entries[item["key"]] = item
+        except Exception:
+            entries = {}
+
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    # 1. Auto-grade unresolved entries
+    for key, rec in entries.items():
+        if rec.get("status") in ("HIT", "MISS", "PUSH"):
+            continue
+        p_info = logs_by_player_key.get(rec.get("player_key", ""))
+        if not p_info:
+            continue
+        g_actual = (p_info.get("games_by_date") or {}).get(rec.get("date", ""))
+        field = stat_to_field.get(rec.get("stat_type", ""))
+        if not g_actual or not field or field not in g_actual:
+            continue
+        actual_val = float(g_actual[field])
+        line = float(rec["pp_line"])
+        side = rec.get("recommended_side", "MORE")
+        if actual_val == line:
+            res = "PUSH"
+        elif (side == "MORE" and actual_val > line) or (side == "LESS" and actual_val < line):
+            res = "HIT"
+        else:
+            res = "MISS"
+        rec["actual"] = actual_val
+        rec["status"] = res
+        rec["graded_at_utc"] = now_iso
+
+    # 2. Snapshot pre-game standard predictions
+    for p in props:
+        if p.get("line_type") != "standard" or not p.get("is_pregame") or p.get("hit_prob") is None or p.get("player_status") == "OUT":
+            continue
+        p_key = normalize_player_key(p["name"])
+        rec_key = f"{date_str}::{p_key}::{p['stat_type'].lower()}"
+        if rec_key not in entries:
+            entries[rec_key] = {
+                "key": rec_key,
+                "date": date_str,
+                "player_key": p_key,
+                "name": p["name"],
+                "team": p["team"],
+                "matchup": p["matchup"],
+                "stat_type": p["stat_type"],
+                "pp_line": p["pp_line"],
+                "projected": p["projected"],
+                "exp_min": p["exp_min"],
+                "hit_prob": p["hit_prob"],
+                "edge_pct": p["edge_pct"],
+                "recommended_side": p["recommended_side"],
+                "captured_at_utc": now_iso,
+                "status": "PENDING",
+                "actual": None,
+                "graded_at_utc": None,
+            }
+
+    graded = [e for e in entries.values() if e.get("status") in ("HIT", "MISS")]
+    hits = sum(1 for e in graded if e.get("status") == "HIT")
+    brier = round(
+        sum((float(e["hit_prob"]) - (1.0 if e["status"] == "HIT" else 0.0)) ** 2 for e in graded) / len(graded),
+        4
+    ) if graded else None
+    roi = round(((hits * 1.9091 - len(graded)) / len(graded)) * 100.0, 2) if graded else None
+
+    ledger_payload = {
+        "updated_at_utc": now_iso,
+        "total_logged": len(entries),
+        "graded_count": len(graded),
+        "hits": hits,
+        "misses": len(graded) - hits,
+        "hit_rate": round((hits / len(graded)) * 100.0, 2) if graded else None,
+        "brier_score": brier,
+        "flat_roi_pct": roi,
+        "entries": sorted(entries.values(), key=lambda x: (x.get("date", ""), x.get("edge_pct") or 0.0), reverse=True)[:1500],
+    }
+
+    try:
+        tmp_path = f"{ledger_path}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            f.write(json.dumps(ledger_payload, indent=2))
+        os.replace(tmp_path, ledger_path)
+    except Exception:
+        pass
+
+    return {
+        "total_logged": ledger_payload["total_logged"],
+        "graded_count": ledger_payload["graded_count"],
+        "hits": ledger_payload["hits"],
+        "misses": ledger_payload["misses"],
+        "hit_rate": ledger_payload["hit_rate"],
+        "brier_score": ledger_payload["brier_score"],
+        "flat_roi_pct": ledger_payload["flat_roi_pct"],
+    }
+
+
+# =============================================================================
+# 7. CORRELATED MONTE CARLO SLIP SIMULATOR
 # =============================================================================
 def simulate_correlated_slip_mc(legs: List[Dict[str, Any]], payouts: Dict[int, float], n_sims: int = 10000) -> Dict[str, Any]:
     k = len(legs)
@@ -967,25 +1451,22 @@ def simulate_correlated_slip_mc(legs: List[Dict[str, Any]], payouts: Dict[int, f
 
 
 # =============================================================================
-# 6. LIVE SLATE CONTEXT (CACHEABLE FOR 15-MIN ESPN / 30-SEC PRIZEPICKS)
+# 8. LIVE SLATE CONTEXT & SCORING
 # =============================================================================
 def fetch_espn_context(date_str: str) -> Dict[str, Any]:
+    team_standings = fetch_team_standings_stats()
     games, schedule_is_live = fetch_espn_schedule_live(date_str)
     slate_teams = sorted({g["away"] for g in games} | {g["home"] for g in games})
     rosters_by_team, injuries_map, roster_is_live = (
         fetch_live_injuries_and_rosters(slate_teams) if slate_teams else ({}, {}, False)
     )
 
-    all_candidates = []
-    for t_code in slate_teams:
-        for p in rosters_by_team.get(t_code, []):
-            all_candidates.append(p)
-
+    all_candidates = [p for t_code in slate_teams for p in rosters_by_team.get(t_code, [])]
     live_player_logs: List[Dict[str, Any]] = []
     logs_by_player_key: Dict[str, Dict[str, Any]] = {}
 
     def _fetch_cand_log(cand: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        gl = fetch_player_gamelog_live(cand["athlete_id"])
+        gl = fetch_player_gamelog_live(cand["athlete_id"], team_standings=team_standings)
         if not gl:
             return None
         gl["athlete_id"] = f"espn_{cand['athlete_id']}"
@@ -1002,17 +1483,20 @@ def fetch_espn_context(date_str: str) -> Dict[str, Any]:
                     live_player_logs.append(res)
                     logs_by_player_key[normalize_player_key(res["name"])] = res
 
+    ml_models = train_minutes_and_stat_models(live_player_logs)
     backtest_report = run_walk_forward_backtest(live_player_logs)
 
     return {
         "date": date_str,
         "fetched_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "team_standings": team_standings,
         "games": games,
         "schedule_is_live": schedule_is_live,
         "roster_is_live": roster_is_live,
         "injuries_map": injuries_map,
         "live_player_logs": live_player_logs,
         "logs_by_player_key": logs_by_player_key,
+        "ml_models": ml_models,
         "backtest_report": backtest_report,
     }
 
@@ -1027,13 +1511,20 @@ def score_slate_with_prizepicks(
     breakeven = 0.5425
 
     games = espn_ctx["games"]
+    team_standings = espn_ctx.get("team_standings") or {}
     schedule_is_live = espn_ctx["schedule_is_live"]
     roster_is_live = espn_ctx["roster_is_live"]
     injuries_map = espn_ctx["injuries_map"]
     live_player_logs = espn_ctx["live_player_logs"]
     logs_by_player_key = espn_ctx["logs_by_player_key"]
+    ml_models = espn_ctx.get("ml_models") or {}
     backtest_report = espn_ctx["backtest_report"]
     lambda_star = float(backtest_report.get("fitted_shrinkage_lambda", 0.34))
+    cal_method = backtest_report.get("calibration_method", "linear_shrinkage")
+    iso_knots = [tuple(k) for k in (backtest_report.get("isotonic_knots") or [])]
+
+    min_weights = ml_models.get("minutes_weights")
+    stat_weights = ml_models.get("stat_weights") or {}
 
     game_by_team: Dict[str, Dict[str, Any]] = {}
     for g in games:
@@ -1041,17 +1532,16 @@ def score_slate_with_prizepicks(
         game_by_team[g["home"]] = g
 
     stat_lookup_fields = {
-        "Points": ("ppg", "l10_pts", 0.21),
-        "Rebounds": ("rpg", "l10_reb", 0.28),
-        "Assists": ("apg", "l10_ast", 0.30),
-        "Pts+Rebs+Asts": ("pra", "l10_pra", 0.17),
-        "3-PT Made": ("tpm", "l10_tpm", 0.39),
-        "Pts+Rebs": ("pr", "l10_pr", 0.19),
-        "Pts+Asts": ("pa", "l10_pa", 0.20),
-        "Rebs+Asts": ("ra", "l10_ra", 0.25),
+        "Points": ("ppg", "l10_pts", "pts", 0.21),
+        "Rebounds": ("rpg", "l10_reb", "reb", 0.28),
+        "Assists": ("apg", "l10_ast", "ast", 0.30),
+        "Pts+Rebs+Asts": ("pra", "l10_pra", "pra", 0.17),
+        "3-PT Made": ("tpm", "l10_tpm", "tpm", 0.39),
+        "Pts+Rebs": ("pr", "l10_pr", "pr", 0.19),
+        "Pts+Asts": ("pa", "l10_pa", "pa", 0.20),
+        "Rebs+Asts": ("ra", "l10_ra", "ra", 0.25),
     }
 
-    # Filter PrizePicks projections to target date (if et_date is present) or teams on target slate
     date_pp = [
         p for p in pp_projections
         if (p.get("et_date") == date_str) or (not p.get("et_date") and p.get("team") in game_by_team)
@@ -1070,6 +1560,7 @@ def score_slate_with_prizepicks(
         if not g:
             continue
         opp = g["home"] if team == g["away"] else g["away"]
+        is_home = 1.0 if team == g["home"] else 0.0
 
         sp_val = 5.0
         try:
@@ -1080,28 +1571,18 @@ def score_slate_with_prizepicks(
         except Exception:
             pass
         ou_val = float(g.get("ou") or 224.5)
-        pace_mult = 1.0 + ((ou_val - 224.5) / 224.5) * 0.45
+        pace_mult = 1.0 + ((ou_val - 224.5) / 224.5) * 0.40
         blowout_mult = 0.975 if sp_val >= 9.5 else 1.0
+        opp_def_mult = float((team_standings.get(opp) or {}).get("def_mult", 1.0))
 
         inj = injuries_map.get(p_key)
         player_status = inj["status"] if inj else "ACTIVE"
         injury_reason = inj["comment"] if inj else ""
 
-        team_out_names = [
-            v["name"] for v in injuries_map.values()
-            if v.get("team") == team and v.get("status") in ("OUT", "DOUBTFUL")
-        ]
-        vacated_min_boost = min(2.4, 0.7 * len(team_out_names))
-        dynamic_inj_note = (
-            f"Live Teammates Out ({', '.join(team_out_names[:3])}) -> +{vacated_min_boost:.1f}m Expected"
-            if team_out_names else "Full Active Rotation (Live ESPN Gamelog)"
-        )
-
         p_info = logs_by_player_key.get(p_key)
         stat_meta = stat_lookup_fields.get(stat_name)
 
         if not p_info or not stat_meta:
-            # Explicit unavailable marker when ESPN gamelog is missing — never invent stats!
             props.append({
                 "id": f"{p_key.replace(' ', '_')}_{stat_name.lower()}_{line_type}",
                 "player_id": None,
@@ -1156,22 +1637,78 @@ def score_slate_with_prizepicks(
             })
             continue
 
-        avg_key, l10_key, cv = stat_meta
+        # Back-to-back check against player's last ESPN game date
+        is_b2b = 0.0
+        last_gd = p_info.get("last_game_et_date")
+        if last_gd:
+            try:
+                d_cur = datetime.strptime(date_str, "%Y-%m-%d")
+                d_prev = datetime.strptime(last_gd, "%Y-%m-%d")
+                if (d_cur - d_prev).days == 1:
+                    is_b2b = 1.0
+            except Exception:
+                pass
+
+        # Position-weighted teammate injury boost
+        p_grp = pos_group(p_info["pos"])
+        team_out_entries = [
+            v for v in injuries_map.values()
+            if v.get("team") == team and v.get("status") in ("OUT", "DOUBTFUL") and normalize_player_key(v.get("name", "")) != p_key
+        ]
+        vacated_min_boost = 0.0
+        if p_info["season_min"] >= 16.0:
+            for v in team_out_entries:
+                v_grp = pos_group(v.get("pos", "G/F"))
+                vacated_min_boost += 1.1 if v_grp == p_grp else 0.45
+            vacated_min_boost = min(3.6, vacated_min_boost)
+
+        team_out_names = [v["name"] for v in team_out_entries]
+        env_notes = []
+        if team_out_names:
+            env_notes.append(f"Out: {', '.join(team_out_names[:3])} (+{vacated_min_boost:.1f}m)")
+        if is_b2b:
+            env_notes.append("B2B")
+        if abs(opp_def_mult - 1.0) >= 0.015:
+            env_notes.append(f"Opp Def {opp_def_mult:.2f}x")
+        dynamic_inj_note = " • ".join(env_notes) if env_notes else "Full Rotation"
+
+        all_games = p_info["all_games"]
+        m_feats, m_fb = _build_minutes_features(all_games, is_home, is_b2b)
+        base_ml_min = max(8.0, min(40.0, predict_ridge(min_weights, m_feats, m_fb)))
+        exp_min = round(min(39.0, (base_ml_min + vacated_min_boost) * blowout_mult), 1)
+
+        avg_key, l10_key, raw_field, cv = stat_meta
         season_avg = float(p_info[avg_key])
         l10_arr = p_info[l10_key]
         season_min = float(p_info["season_min"])
-        l5_min = float(p_info["l5_min"])
-        exp_min = round(min(38.5, 0.60 * season_min + 0.40 * l5_min + vacated_min_boost) * blowout_mult, 1)
 
-        rate_per_min = season_avg / max(12.0, season_min)
+        hist_min_sum = max(10.0, sum(gm["min"] for gm in all_games))
+        l10_games = all_games[-10:]
+        l10_min_sum = max(5.0, sum(gm["min"] for gm in l10_games))
+        rate_per_min = sum(float(gm[raw_field]) for gm in all_games) / hist_min_sum
+        l10_rate = sum(float(gm[raw_field]) for gm in l10_games) / l10_min_sum
         l5_avg = sum(l10_arr[-5:]) / max(1, len(l10_arr[-5:]))
-        proj_val = round((0.65 * (exp_min * rate_per_min * pace_mult) + 0.35 * l5_avg), 1)
+
+        fallback_proj = (0.65 * (exp_min * rate_per_min) + 0.35 * l5_avg) * opp_def_mult * pace_mult
+        if stat_name in stat_weights and stat_weights[stat_name]:
+            ml_feats = [
+                1.0,
+                exp_min * rate_per_min,
+                exp_min * l10_rate,
+                l5_avg,
+                is_home,
+                is_b2b,
+                (opp_def_mult - 1.0) * season_avg,
+            ]
+            raw_ml_proj = predict_ridge(stat_weights[stat_name], ml_feats, fallback_proj)
+            proj_val = round(max(0.2, raw_ml_proj * pace_mult), 1)
+        else:
+            proj_val = round(max(0.2, fallback_proj), 1)
 
         l10_mean = sum(l10_arr) / max(1, len(l10_arr))
         emp_var = sum((x - l10_mean) ** 2 for x in l10_arr) / max(1, len(l10_arr) - 1)
         std_dev = round(0.55 * math.sqrt(emp_var) + 0.45 * max(0.85, proj_val * cv), 2)
 
-        # No synthetic sportsbook lines/odds
         mkt = compute_verified_market(None, pp_line, std_dev)
         dist_over, dist_label = compute_stat_specific_over_prob(
             stat_name, pp_line, proj_val, std_dev, p_info.get("tpm_att", 5.5)
@@ -1184,17 +1721,22 @@ def score_slate_with_prizepicks(
         raw_over = 0.65 * dist_over + 0.35 * emp_over
         eff_lambda = round(lambda_star * 0.85, 3)
 
-        damped_delta = 0.165 * math.tanh((raw_over - 0.50) / 0.165)
-        cal_over = round(0.50 + eff_lambda * damped_delta, 4)
+        if cal_method == "isotonic_pava" and iso_knots:
+            iso_p = apply_isotonic_knots(raw_over, iso_knots)
+            cal_over = round(0.50 + 0.85 * (iso_p - 0.50), 4)
+        else:
+            damped_delta = 0.165 * math.tanh((raw_over - 0.50) / 0.165)
+            cal_over = round(0.50 + eff_lambda * damped_delta, 4)
         cal_under = round(1.0 - cal_over, 4)
 
+        leg_factor = 0.65 if line_type == "goblin" else (0.95 if line_type == "demon" else 1.0)
         if line_type in ("goblin", "demon"):
             rec_side = "MORE"
             hit_prob = cal_over
         else:
             rec_side = "MORE" if cal_over >= 0.50 else "LESS"
             hit_prob = cal_over if rec_side == "MORE" else cal_under
-        edge_pct = round((hit_prob - breakeven) * 100.0, 2)
+        edge_pct = round((hit_prob * leg_factor - breakeven) * 100.0, 2)
 
         props.append({
             "id": f"{p_key.replace(' ', '_')}_{stat_name.lower()}_{line_type}",
@@ -1228,7 +1770,7 @@ def score_slate_with_prizepicks(
             "scheme_mult": round(exp_min / max(12.0, season_min), 3),
             "projected": proj_val,
             "proj_diff": round(proj_val - pp_line, 1),
-            "dist_model": dist_label,
+            "dist_model": f"{dist_label} + Ridge ML",
             "shrinkage_lambda": eff_lambda,
             "blended_over": cal_over,
             "blended_under": cal_under,
@@ -1249,16 +1791,17 @@ def score_slate_with_prizepicks(
             }
         })
 
-    # Sort standard lines with valid hit_prob first, then alt lines, then unavailable
     props.sort(
         key=lambda x: (
+            x["edge_pct"] if x["edge_pct"] is not None else -999.0,
             1 if x["line_type"] == "standard" else 0,
             x["hit_prob"] if x["hit_prob"] is not None else -1.0
         ),
         reverse=True,
     )
 
-    # Build distinct-player top 5 standard slip from active players with valid probabilities
+    ledger_summary = update_predictions_ledger(date_str, props, logs_by_player_key)
+
     top_5_legs = []
     seen_p = set()
     for p in props:
@@ -1296,15 +1839,17 @@ def score_slate_with_prizepicks(
         "model_version": MODEL_VERSION,
         "is_live": bool(schedule_is_live and len(live_player_logs) > 0),
         "prizepicks_status": pp_status,
-        "experimental_disclaimer": "Experimental statistical model. Edge & ROI figures are out-of-sample shrunk estimates, not guaranteed returns.",
+        "experimental_disclaimer": "Experimental statistical model. Edge & ROI figures are out-of-sample estimates, not guaranteed returns.",
         "games_count": len(games),
         "players_ingested_count": len(live_player_logs),
         "props_count": len(props),
         "standard_props_count": sum(1 for p in props if p["line_type"] == "standard"),
         "verified_market_props_count": sum(1 for p in props if p["has_market_odds"]),
         "fitted_shrinkage_lambda": lambda_star,
+        "calibration_method": cal_method,
         "correlated_top5_mc": mc_summary,
         "backtest_report": backtest_report,
+        "ledger_summary": ledger_summary,
         "injuries": injuries_list,
         "games": games,
         "props": props
@@ -1330,7 +1875,7 @@ def generate_multi_day_slate(dates: List[str], include_alt_lines: bool = True) -
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Canopy NBA V2.5 Live Scraper & Walk-Forward Backtest Engine")
+    parser = argparse.ArgumentParser(description="Canopy NBA V2.6 Ridge ML & Walk-Forward Backtest Engine")
     parser.add_argument("positional_date", nargs="?", default=None, help="Optional positional date YYYY-MM-DD")
     parser.add_argument("--date", default=None, help="Target NBA slate date YYYY-MM-DD (defaults to today in America/New_York)")
     parser.add_argument("--include-tomorrow", action="store_true", help="Also include tomorrow ET in slates_by_date")
@@ -1356,11 +1901,14 @@ if __name__ == "__main__":
         with open(tmp_path, "w", encoding="utf-8") as f:
             f.write(json.dumps(slate, indent=2))
         os.replace(tmp_path, args.output)
+        bt = slate.get("backtest_report", {})
         print(
-            f"[Canopy V2.5] Wrote {slate['props_count']} props "
+            f"[Canopy V2.6-ML] Wrote {slate['props_count']} props "
             f"({slate['players_ingested_count']} live ESPN gamelogs, "
-            f"PP available={slate['prizepicks_status']['available']}, "
-            f"lambda*={slate['fitted_shrinkage_lambda']}) for {target_date} to {args.output}"
+            f"cal={slate['calibration_method']}, "
+            f"ML Brier={bt.get('brier_score')} vs Base={bt.get('baseline_brier')}, "
+            f"ML MAE={bt.get('ml_mae')} vs Base={bt.get('baseline_mae')}) "
+            f"for {target_date} to {args.output}"
         )
     else:
         print(json.dumps(slate, indent=2))

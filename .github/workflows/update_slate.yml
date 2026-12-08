@@ -30,14 +30,14 @@ jobs:
         run: |
           python3 canopy_nba_engine.py --include-tomorrow --output live_slate.json
 
-      - name: Commit and push updated live_slate.json if changed
+      - name: Commit and push updated live_slate.json and ledger if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add live_slate.json
+          git add live_slate.json predictions_ledger.json
           if git diff --staged --quiet; then
-            echo "No changes to live_slate.json"
+            echo "No changes to live_slate.json or predictions_ledger.json"
           else
-            git commit -m "chore: update live_slate.json ($(TZ=America/New_York date '+%Y-%m-%d %H:%M ET'))"
+            git commit -m "chore: update live_slate.json & ledger ($(TZ=America/New_York date '+%Y-%m-%d %H:%M ET'))"
             git push origin HEAD:main
           fi

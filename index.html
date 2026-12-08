@@ -232,7 +232,7 @@
               Split: 50% MORE / 50% LESS
             </span>
             <label class="flex items-center gap-1.5 text-[11px] text-stone-400 cursor-pointer select-none" title="Green Goblins & Red Demons have modified payouts and are hidden by default">
-              <input id="showAltLinesToggle" type="checkbox" checked onchange="toggleShowAltLines(this.checked)" class="accent-emerald-500 rounded" />
+              <input id="showAltLinesToggle" type="checkbox" onchange="toggleShowAltLines(this.checked)" class="accent-emerald-500 rounded" />
               <span>Show Goblins / Demons</span>
             </label>
             <label class="flex items-center gap-1.5 text-[11px] text-stone-400 cursor-pointer select-none">
@@ -240,9 +240,8 @@
               <span>Show OUT Players</span>
             </label>
             <select id="sortBy" onchange="renderPropCards()" class="bg-[#0b0f0d] border border-emerald-900/50 rounded-xl px-2.5 py-1.5 text-xs text-stone-200">
-              <option value="popular">Sort: PrizePicks Board (🔥 Popular + Hit %)</option>
-              <option value="hitProb">Sort: Highest Hit %</option>
-              <option value="edge">Sort: Highest Edge %</option>
+              <option value="edge" selected>Sort: Best +EV (Payout-Adjusted)</option>
+              <option value="hitProb">Sort: Highest Raw Hit %</option>
               <option value="projDiff">Sort: Biggest Proj Diff</option>
               <option value="lineDiff">Sort: Book Discrepancy</option>
             </select>
@@ -581,9 +580,9 @@
       selectedMatchup: 'ALL',
       futureOnly: false,
       showOutPlayers: false,
-      showAltLines: true,
+      showAltLines: false,
       directionFilter: 'ALL',
-      sortBy: 'popular',
+      sortBy: 'edge',
       activeTab: 'board',
       slipStructure: '5flex',
       wager: 25,
@@ -798,10 +797,13 @@
       p.blendedUnder = Number((1.0 - p.blendedOver).toFixed(4));
 
       const ltNorm = String(p.lineType || 'standard').toLowerCase();
+      const legFactor = ltNorm === 'goblin' ? 0.65 : (ltNorm === 'demon' ? 0.95 : 1.0);
+      p.legFactor = legFactor;
       p.recommendedSide = (ltNorm === 'goblin' || ltNorm === 'demon') ? 'MORE' : (p.projDiff >= 0 ? 'MORE' : 'LESS');
       p.hitProb = p.recommendedSide === 'MORE' ? p.blendedOver : p.blendedUnder;
-      p.edge = Number(((p.hitProb - breakeven) * 100).toFixed(2));
-      p.grade = p.edge >= 5.0 ? 'A+' : (p.edge >= 2.5 ? 'A' : (p.edge >= 0.5 ? 'B+' : 'B'));
+      // Payout-adjusted EV% accounts for discounted Goblin (~0.68x) and boosted Demon (~1.45x) multipliers
+      p.edge = Number(((p.hitProb * legFactor - breakeven) * 100).toFixed(2));
+      p.grade = p.edge >= 5.0 ? 'A+' : (p.edge >= 2.5 ? 'A' : (p.edge >= 0.5 ? 'B+' : (p.edge >= 0 ? 'B' : 'C-')));
       return p;
     }
 
@@ -1456,9 +1458,13 @@
       merged.sort((a, b) => {
         if (a.playerStatus === 'OUT' && b.playerStatus !== 'OUT') return 1;
         if (b.playerStatus === 'OUT' && a.playerStatus !== 'OUT') return -1;
-        const pA = a.hitProb != null ? a.hitProb : -1;
-        const pB = b.hitProb != null ? b.hitProb : -1;
-        return pB - pA;
+        const eA = a.edge != null ? a.edge : -999;
+        const eB = b.edge != null ? b.edge : -999;
+        if (eB !== eA) return eB - eA;
+        const stdA = (a.lineType || 'standard') === 'standard' ? 1 : 0;
+        const stdB = (b.lineType || 'standard') === 'standard' ? 1 : 0;
+        if (stdB !== stdA) return stdB - stdA;
+        return (b.hitProb != null ? b.hitProb : -1) - (a.hitProb != null ? a.hitProb : -1);
       });
 
       appState.props = merged;
@@ -1669,21 +1675,25 @@
       filtered.sort((a, b) => {
         if (a.playerStatus === 'OUT' && b.playerStatus !== 'OUT') return 1;
         if (b.playerStatus === 'OUT' && a.playerStatus !== 'OUT') return -1;
-        if (sortBy === 'popular') {
-          const rA = a.popRank || 999;
-          const rB = b.popRank || 999;
-          if (rA !== rB) return rA - rB;
-          return b.hitProb - a.hitProb;
+        const eA = a.edge != null ? a.edge : -999;
+        const eB = b.edge != null ? b.edge : -999;
+        const pA = a.hitProb != null ? a.hitProb : -1;
+        const pB = b.hitProb != null ? b.hitProb : -1;
+        if (sortBy === 'edge') {
+          if (eB !== eA) return eB - eA;
+          const stdA = (a.lineType || 'standard') === 'standard' ? 1 : 0;
+          const stdB = (b.lineType || 'standard') === 'standard' ? 1 : 0;
+          if (stdB !== stdA) return stdB - stdA;
+          return pB - pA;
         }
-        if (sortBy === 'hitProb') return b.hitProb - a.hitProb;
-        if (sortBy === 'edge') return b.edge - a.edge;
-        if (sortBy === 'projDiff') return Math.abs(b.projDiff) - Math.abs(a.projDiff);
+        if (sortBy === 'hitProb') return pB - pA;
+        if (sortBy === 'projDiff') return Math.abs(b.projDiff ?? -1) - Math.abs(a.projDiff ?? -1);
         if (sortBy === 'lineDiff') {
-          const discA = Math.abs(a.bookLine - a.ppLine) + Math.abs(americanToImplied(a.overOdds) - americanToImplied(a.underOdds)) * 2.5;
-          const discB = Math.abs(b.bookLine - b.ppLine) + Math.abs(americanToImplied(b.overOdds) - americanToImplied(b.underOdds)) * 2.5;
+          const discA = (a.hasMarketOdds && a.bookLine != null) ? Math.abs(a.bookLine - a.ppLine) : -1;
+          const discB = (b.hasMarketOdds && b.bookLine != null) ? Math.abs(b.bookLine - b.ppLine) : -1;
           return discB - discA;
         }
-        return 0;
+        return eB - eA;
       });
 
       document.getElementById('tabCountProps').textContent = filtered.length;
@@ -1937,17 +1947,31 @@
     }
 
     function autoFillBestSlip() {
-      const activeProps = appState.props.filter(p => p.playerStatus !== 'OUT' && !isPlayerRuledOut(p.name) && p.hitProb != null && p.lineType === 'standard' && (!appState.futureOnly || p.isFuture));
+      const activeProps = appState.props.filter(p => p.playerStatus !== 'OUT' && !isPlayerRuledOut(p.name) && p.lineType === 'standard' && p.hitProb != null && p.edge != null && (!appState.futureOnly || p.isFuture));
       if (activeProps.length === 0) {
         showToast('No verified active props available for this date yet.');
         return;
       }
-      const sorted = [...activeProps].sort((a, b) => b.hitProb - a.hitProb);
+      const sorted = [...activeProps].sort((a, b) => {
+        if (b.edge !== a.edge) return b.edge - a.edge;
+        const stdA = (a.lineType || 'standard') === 'standard' ? 1 : 0;
+        const stdB = (b.lineType || 'standard') === 'standard' ? 1 : 0;
+        return stdB - stdA;
+      });
       const targetCount = SLIP_RULES[appState.slipStructure].legs || 5;
-      appState.slipSelections = sorted.slice(0, targetCount).map(p => ({ id: p.id, side: p.recommendedSide }));
+      const picked = [];
+      const seenPlayers = new Set();
+      for (const p of sorted) {
+        const pk = normalizePlayerKey(p.name);
+        if (seenPlayers.has(pk)) continue;
+        seenPlayers.add(pk);
+        picked.push({ id: p.id, side: p.recommendedSide });
+        if (picked.length >= targetCount) break;
+      }
+      appState.slipSelections = picked;
       renderPropCards();
       renderSlipSummary();
-      showToast(`Auto-selected top ${appState.slipSelections.length} active +EV plays.`);
+      showToast(`Auto-selected top ${appState.slipSelections.length} distinct-player +EV plays (payout-adjusted).`);
     }
 
     function clearSlip() {
@@ -2012,8 +2036,16 @@
       const avgProb = legProbs.reduce((a, b) => a + b, 0) / count;
       const sweepProb = legProbs.reduce((a, b) => a * b, 1.0);
 
-      const payouts = SLIP_RULES[appState.slipStructure].payouts || { [count]: 3.0 };
-      const maxMult = Math.max(...Object.values(payouts), 3.0);
+      const basePayouts = SLIP_RULES[appState.slipStructure].payouts || { [count]: 3.0 };
+      const slipMultScale = appState.slipSelections.reduce((acc, s) => {
+        const p = appState.props.find(x => x.id === s.id);
+        return acc * (p && p.legFactor ? p.legFactor : 1.0);
+      }, 1.0);
+      const payouts = {};
+      Object.entries(basePayouts).forEach(([k, v]) => {
+        payouts[k] = Number((v * slipMultScale).toFixed(2));
+      });
+      const maxMult = Math.max(...Object.values(payouts), 1.5);
 
       // Compute exact Poisson-Binomial distribution across all selected legs for multi-tier Flex & Power payouts
       let dp = new Array(count + 1).fill(0);
