@@ -563,6 +563,9 @@ ODDS_API_MARKET_MAP = {
     "player_assists": "Assists",
     "player_threes": "3-PT Made",
     "player_points_rebounds_assists": "Pts+Rebs+Asts",
+    "player_points_rebounds": "Pts+Rebs",
+    "player_points_assists": "Pts+Asts",
+    "player_rebounds_assists": "Rebs+Asts",
 }
 
 
