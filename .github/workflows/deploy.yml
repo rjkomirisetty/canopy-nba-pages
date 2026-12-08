@@ -32,6 +32,8 @@ jobs:
           python-version: "3.11"
 
       - name: Run Canopy V2.5 Live ESPN Game-Log & Walk-Forward Backtest Engine
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
           python3 canopy_nba_engine.py --include-tomorrow --output live_slate.json
 

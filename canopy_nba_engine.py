@@ -40,6 +40,8 @@ MODEL_VERSION = "Canopy-Argon-v2.6-ML"
 ET_ZONE = ZoneInfo("America/New_York")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEDGER_PATH = os.path.join(BASE_DIR, "predictions_ledger.json")
+DEFAULT_ODDS_CACHE_PATH = os.path.join(BASE_DIR, "odds_cache.json")
+ODDS_CACHE_TTL_SECONDS = 5400  # 90-minute cache to protect 500/mo free tier
 
 CANONICAL_TEAM_MAP = {
     "GSW": "GS", "NOP": "NO", "NYK": "NY", "SAS": "SA",
@@ -553,6 +555,124 @@ def fetch_team_standings_stats() -> Dict[str, Dict[str, float]]:
         ratio = v["avg_pa"] / max(90.0, league_avg_pa)
         v["def_mult"] = round(max(0.93, min(1.07, 1.0 + 0.65 * (ratio - 1.0))), 4)
     return raw_teams
+
+
+ODDS_API_MARKET_MAP = {
+    "player_points": "Points",
+    "player_rebounds": "Rebounds",
+    "player_assists": "Assists",
+    "player_threes": "3-PT Made",
+    "player_points_rebounds_assists": "Pts+Rebs+Asts",
+}
+
+
+def fetch_the_odds_api_props(
+    date_str: str,
+    games: List[Dict[str, Any]],
+    cache_path: str = DEFAULT_ODDS_CACHE_PATH,
+) -> Dict[Tuple[str, str], Dict[str, Dict[str, Any]]]:
+    """
+    Fetches real US sportsbook player prop lines & odds from The Odds API v4
+    using `ODDS_API_KEY` from the environment, cached per date for 90 minutes
+    in `odds_cache.json` to stay comfortably within the 500/month free tier.
+    """
+    if not games:
+        return {}
+
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cache_data: Dict[str, Any] = {}
+    if os.path.isfile(cache_path):
+        try:
+            cache_data = json.loads(open(cache_path, "r", encoding="utf-8").read())
+        except Exception:
+            cache_data = {}
+
+    cached_date = cache_data.get(date_str)
+    if isinstance(cached_date, dict) and (now_ts - float(cached_date.get("fetched_ts", 0))) < ODDS_CACHE_TTL_SECONDS:
+        out: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+        for k_str, books in (cached_date.get("books_by_prop") or {}).items():
+            if "::" in k_str:
+                pk, st = k_str.split("::", 1)
+                out[(pk, st)] = books
+        return out
+
+    api_key = os.environ.get("ODDS_API_KEY", "").strip()
+    if not api_key:
+        return {}
+
+    base_url = "/".join(["https:", "", "api.the-odds-api.com", "v4/sports/basketball_nba"])
+    events_url = f"{base_url}/events?apiKey={api_key}"
+    events_list, _ = http_get_json(events_url, timeout=8.0)
+    if not isinstance(events_list, list):
+        return {}
+
+    game_names = {
+        (g.get("away_name", "").lower(), g.get("home_name", "").lower())
+        for g in games
+    }
+    matched_event_ids: List[str] = []
+    for ev in events_list:
+        if not isinstance(ev, dict) or not ev.get("id"):
+            continue
+        commence = str(ev.get("commence_time", ""))
+        ev_et_date = ""
+        if commence:
+            try:
+                ev_et_date = datetime.fromisoformat(commence.replace("Z", "+00:00")).astimezone(ET_ZONE).strftime("%Y-%m-%d")
+            except Exception:
+                pass
+        a_name = str(ev.get("away_team", "")).lower()
+        h_name = str(ev.get("home_team", "")).lower()
+        if ev_et_date == date_str or (a_name, h_name) in game_names:
+            matched_event_ids.append(str(ev["id"]))
+
+    if not matched_event_ids:
+        return {}
+
+    markets_param = ",".join(ODDS_API_MARKET_MAP.keys())
+    books_by_prop: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+
+    for ev_id in matched_event_ids:
+        odds_url = f"{base_url}/events/{ev_id}/odds?apiKey={api_key}&regions=us&markets={markets_param}&oddsFormat=american"
+        ev_odds, _ = http_get_json(odds_url, timeout=10.0)
+        if not isinstance(ev_odds, dict):
+            continue
+        for bm in ev_odds.get("bookmakers", []):
+            bm_title = str(bm.get("title") or bm.get("key") or "Sportsbook")
+            for mkt in bm.get("markets", []):
+                stat_name = ODDS_API_MARKET_MAP.get(str(mkt.get("key", "")))
+                if not stat_name:
+                    continue
+                by_player: Dict[str, Dict[str, Any]] = {}
+                for oc in mkt.get("outcomes", []):
+                    p_name = oc.get("description") or ""
+                    side = str(oc.get("name", "")).lower()
+                    pt = oc.get("point")
+                    price = oc.get("price")
+                    if not p_name or pt is None or price is None or side not in ("over", "under"):
+                        continue
+                    pk = normalize_player_key(p_name)
+                    entry = by_player.setdefault(pk, {"line": float(pt)})
+                    entry[side] = int(price)
+                for pk, q in by_player.items():
+                    if "over" in q and "under" in q:
+                        books_by_prop.setdefault((pk, stat_name), {})[bm_title] = q
+
+    try:
+        serializable = {f"{pk}::{st}": books for (pk, st), books in books_by_prop.items()}
+        cache_data[date_str] = {
+            "fetched_ts": now_ts,
+            "fetched_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "books_by_prop": serializable,
+        }
+        tmp_c = f"{cache_path}.tmp"
+        with open(tmp_c, "w", encoding="utf-8") as f:
+            f.write(json.dumps(cache_data, indent=2))
+        os.replace(tmp_c, cache_path)
+    except Exception:
+        pass
+
+    return books_by_prop
 
 
 def fetch_espn_schedule_live(date_str: str) -> Tuple[List[Dict[str, Any]], bool]:
@@ -1546,6 +1666,7 @@ def score_slate_with_prizepicks(
         p for p in pp_projections
         if (p.get("et_date") == date_str) or (not p.get("et_date") and p.get("team") in game_by_team)
     ]
+    books_by_prop = fetch_the_odds_api_props(date_str, games) if date_pp else {}
 
     props: List[Dict[str, Any]] = []
     for pp in date_pp:
@@ -1709,7 +1830,8 @@ def score_slate_with_prizepicks(
         emp_var = sum((x - l10_mean) ** 2 for x in l10_arr) / max(1, len(l10_arr) - 1)
         std_dev = round(0.55 * math.sqrt(emp_var) + 0.45 * max(0.85, proj_val * cv), 2)
 
-        mkt = compute_verified_market(None, pp_line, std_dev)
+        books = books_by_prop.get((p_key, stat_name))
+        mkt = compute_verified_market(books, pp_line, std_dev)
         dist_over, dist_label = compute_stat_specific_over_prob(
             stat_name, pp_line, proj_val, std_dev, p_info.get("tpm_att", 5.5)
         )
@@ -1718,7 +1840,10 @@ def score_slate_with_prizepicks(
         non_push = max(1, l10_hits + l10_misses)
         emp_over = (l10_hits + 1.5) / (non_push + 3.0)
 
-        raw_over = 0.65 * dist_over + 0.35 * emp_over
+        if mkt["has_market_odds"] and mkt["devig_over"] is not None:
+            raw_over = 0.45 * mkt["devig_over"] + 0.35 * dist_over + 0.20 * emp_over
+        else:
+            raw_over = 0.65 * dist_over + 0.35 * emp_over
         eff_lambda = round(lambda_star * 0.85, 3)
 
         if cal_method == "isotonic_pava" and iso_knots:
@@ -1757,7 +1882,7 @@ def score_slate_with_prizepicks(
             "has_market_odds": mkt["has_market_odds"],
             "book_line": mkt["consensus_line"],
             "line_discrepancy": mkt["discrepancy"],
-            "books": None,
+            "books": books,
             "over_odds": mkt["over_odds"],
             "under_odds": mkt["under_odds"],
             "player_status": player_status,
@@ -1784,7 +1909,7 @@ def score_slate_with_prizepicks(
             "provenance": {
                 "model_version": MODEL_VERSION,
                 "pp_source": f"PrizePicks Live API ({line_type})",
-                "book_sources": [],
+                "book_sources": list(books.keys()) if books else [],
                 "gamelog_source": "ESPN Athlete Gamelog API (Live)",
                 "retrieved_at": now_iso,
                 "is_live": bool(schedule_is_live and roster_is_live and p_info.get("is_live") and pp.get("is_live"))

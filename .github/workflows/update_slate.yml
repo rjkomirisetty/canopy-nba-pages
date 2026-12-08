@@ -27,17 +27,21 @@ jobs:
           python-version: "3.11"
 
       - name: Generate live_slate.json for Today and Tomorrow ET
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
           python3 canopy_nba_engine.py --include-tomorrow --output live_slate.json
 
-      - name: Commit and push updated live_slate.json and ledger if changed
+      - name: Commit and push updated live_slate.json, ledger, and odds cache if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add live_slate.json predictions_ledger.json
+          git add live_slate.json
+          [ -f predictions_ledger.json ] && git add predictions_ledger.json
+          [ -f odds_cache.json ] && git add odds_cache.json
           if git diff --staged --quiet; then
-            echo "No changes to live_slate.json or predictions_ledger.json"
+            echo "No changes to commit"
           else
-            git commit -m "chore: update live_slate.json & ledger ($(TZ=America/New_York date '+%Y-%m-%d %H:%M ET'))"
+            git commit -m "chore: update live_slate.json & market odds ($(TZ=America/New_York date '+%Y-%m-%d %H:%M ET'))"
             git push origin HEAD:main
           fi
