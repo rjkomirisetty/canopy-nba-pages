@@ -33,7 +33,7 @@ jobs:
 
       - name: Run Canopy V2.5 Live ESPN Game-Log & Walk-Forward Backtest Engine
         run: |
-          python3 canopy_nba_engine.py --output live_slate.json
+          python3 canopy_nba_engine.py --include-tomorrow --output live_slate.json
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
