@@ -41,6 +41,7 @@ ET_ZONE = ZoneInfo("America/New_York")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEDGER_PATH = os.path.join(BASE_DIR, "predictions_ledger.json")
 DEFAULT_ODDS_CACHE_PATH = os.path.join(BASE_DIR, "odds_cache.json")
+DEFAULT_MODEL_PARAMS_PATH = os.path.join(BASE_DIR, "model_params.json")
 ODDS_CACHE_TTL_SECONDS = 5400  # 90-minute cache to protect 500/mo free tier
 
 CANONICAL_TEAM_MAP = {
@@ -1416,11 +1417,34 @@ def update_predictions_ledger(
 
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    # 1. Auto-grade unresolved entries
+    # 1. Fetch ESPN gamelogs for any PENDING past-date players not on today's slate
+    today_et = get_et_today_str()
+    missing_athlete_ids: Dict[str, str] = {}
+    for rec in entries.values():
+        if rec.get("status") in ("HIT", "MISS", "PUSH"):
+            continue
+        if rec.get("date", "") <= today_et:
+            pk = rec.get("player_key", "")
+            pid = str(rec.get("player_id") or "").replace("espn_", "").strip()
+            if pk and pk not in logs_by_player_key and pid:
+                missing_athlete_ids[pk] = pid
+
+    extra_logs: Dict[str, Dict[str, Any]] = {}
+    if missing_athlete_ids:
+        def _fetch_missing(kv: Tuple[str, str]) -> Tuple[str, Optional[Dict[str, Any]]]:
+            return kv[0], fetch_player_gamelog_live(kv[1])
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            for pk, gl in ex.map(_fetch_missing, list(missing_athlete_ids.items())[:40]):
+                if gl:
+                    extra_logs[pk] = gl
+
+    # 2. Auto-grade unresolved entries against real ESPN box scores
     for key, rec in entries.items():
         if rec.get("status") in ("HIT", "MISS", "PUSH"):
             continue
-        p_info = logs_by_player_key.get(rec.get("player_key", ""))
+        pk = rec.get("player_key", "")
+        p_info = logs_by_player_key.get(pk) or extra_logs.get(pk)
         if not p_info:
             continue
         g_actual = (p_info.get("games_by_date") or {}).get(rec.get("date", ""))
@@ -1440,7 +1464,7 @@ def update_predictions_ledger(
         rec["status"] = res
         rec["graded_at_utc"] = now_iso
 
-    # 2. Snapshot pre-game standard predictions
+    # 3. Snapshot pre-game standard predictions
     for p in props:
         if p.get("line_type") != "standard" or not p.get("is_pregame") or p.get("hit_prob") is None or p.get("player_status") == "OUT":
             continue
@@ -1451,11 +1475,15 @@ def update_predictions_ledger(
                 "key": rec_key,
                 "date": date_str,
                 "player_key": p_key,
+                "player_id": p.get("player_id"),
                 "name": p["name"],
                 "team": p["team"],
                 "matchup": p["matchup"],
                 "stat_type": p["stat_type"],
                 "pp_line": p["pp_line"],
+                "has_market_odds": bool(p.get("has_market_odds")),
+                "book_line": p.get("book_line"),
+                "line_discrepancy": p.get("line_discrepancy"),
                 "projected": p["projected"],
                 "exp_min": p["exp_min"],
                 "hit_prob": p["hit_prob"],
@@ -1474,6 +1502,34 @@ def update_predictions_ledger(
         4
     ) if graded else None
     roi = round(((hits * 1.9091 - len(graded)) / len(graded)) * 100.0, 2) if graded else None
+
+    # 4. Auto-tune per-category shrinkage multipliers once >= 25 real graded picks exist
+    stat_mults: Dict[str, float] = {}
+    if len(graded) >= 25:
+        by_st: Dict[str, List[Dict[str, Any]]] = {}
+        for e in graded:
+            by_st.setdefault(e.get("stat_type", ""), []).append(e)
+        for st, sub in by_st.items():
+            if len(sub) >= 10:
+                avg_pred = sum(float(x["hit_prob"]) for x in sub) / len(sub)
+                act_hr = sum(1.0 if x["status"] == "HIT" else 0.0 for x in sub) / len(sub)
+                # Gentle damped adjustment (0.85..1.15) toward empirical hit rate
+                ratio = (act_hr - 0.50) / max(0.02, avg_pred - 0.50)
+                stat_mults[st] = round(max(0.85, min(1.15, 0.70 + 0.30 * ratio)), 3)
+        try:
+            params_payload = {
+                "updated_at_utc": now_iso,
+                "graded_sample": len(graded),
+                "graded_brier": brier,
+                "graded_hit_rate": round((hits / len(graded)) * 100.0, 2),
+                "stat_shrinkage_mult": stat_mults,
+            }
+            tmp_mp = f"{DEFAULT_MODEL_PARAMS_PATH}.tmp"
+            with open(tmp_mp, "w", encoding="utf-8") as f:
+                f.write(json.dumps(params_payload, indent=2))
+            os.replace(tmp_mp, DEFAULT_MODEL_PARAMS_PATH)
+        except Exception:
+            pass
 
     ledger_payload = {
         "updated_at_utc": now_iso,
@@ -1503,6 +1559,7 @@ def update_predictions_ledger(
         "hit_rate": ledger_payload["hit_rate"],
         "brier_score": ledger_payload["brier_score"],
         "flat_roi_pct": ledger_payload["flat_roi_pct"],
+        "auto_tuned_stat_mults": stat_mults,
     }
 
 
@@ -1645,6 +1702,14 @@ def score_slate_with_prizepicks(
     lambda_star = float(backtest_report.get("fitted_shrinkage_lambda", 0.34))
     cal_method = backtest_report.get("calibration_method", "linear_shrinkage")
     iso_knots = [tuple(k) for k in (backtest_report.get("isotonic_knots") or [])]
+
+    tuned_stat_mults: Dict[str, float] = {}
+    if os.path.isfile(DEFAULT_MODEL_PARAMS_PATH):
+        try:
+            mp = json.loads(open(DEFAULT_MODEL_PARAMS_PATH, "r", encoding="utf-8").read())
+            tuned_stat_mults = mp.get("stat_shrinkage_mult") or {}
+        except Exception:
+            tuned_stat_mults = {}
 
     min_weights = ml_models.get("minutes_weights")
     stat_weights = ml_models.get("stat_weights") or {}
@@ -1851,7 +1916,8 @@ def score_slate_with_prizepicks(
                 raw_over = 0.45 * mkt["devig_over"] + 0.35 * dist_over + 0.20 * emp_over
         else:
             raw_over = 0.65 * dist_over + 0.35 * emp_over
-        eff_lambda = round(lambda_star * 0.85, 3)
+        stat_mult = float(tuned_stat_mults.get(stat_name, 1.0))
+        eff_lambda = round(lambda_star * 0.85 * stat_mult, 3)
 
         if cal_method == "isotonic_pava" and iso_knots:
             iso_p = apply_isotonic_knots(raw_over, iso_knots)
