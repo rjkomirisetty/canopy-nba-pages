@@ -42,7 +42,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEDGER_PATH = os.path.join(BASE_DIR, "predictions_ledger.json")
 DEFAULT_ODDS_CACHE_PATH = os.path.join(BASE_DIR, "odds_cache.json")
 DEFAULT_MODEL_PARAMS_PATH = os.path.join(BASE_DIR, "model_params.json")
-ODDS_CACHE_TTL_SECONDS = 5400  # 90-minute cache to protect 500/mo free tier
+ODDS_CACHE_TTL_SECONDS = 21600  # 6-hour cache (~2-3 refreshes/day) to stay within 500/mo free tier
 
 CANONICAL_TEAM_MAP = {
     "GSW": "GS", "NOP": "NO", "NYK": "NY", "SAS": "SA",
@@ -600,6 +600,18 @@ def fetch_the_odds_api_props(
                 out[(pk, st)] = books
         return out
 
+    pregame_games = [g for g in games if g.get("is_pregame")]
+    if not pregame_games:
+        # Don't spend API credits on already-started or finished games; use cache if available
+        if isinstance(cached_date, dict):
+            out_stale: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+            for k_str, books in (cached_date.get("books_by_prop") or {}).items():
+                if "::" in k_str:
+                    pk, st = k_str.split("::", 1)
+                    out_stale[(pk, st)] = books
+            return out_stale
+        return {}
+
     api_key = os.environ.get("ODDS_API_KEY", "").strip()
     if not api_key:
         return {}
@@ -608,11 +620,18 @@ def fetch_the_odds_api_props(
     events_url = f"{base_url}/events?apiKey={api_key}"
     events_list, _ = http_get_json(events_url, timeout=8.0)
     if not isinstance(events_list, list):
+        if isinstance(cached_date, dict):
+            out_fb: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+            for k_str, books in (cached_date.get("books_by_prop") or {}).items():
+                if "::" in k_str:
+                    pk, st = k_str.split("::", 1)
+                    out_fb[(pk, st)] = books
+            return out_fb
         return {}
 
     game_names = {
         (g.get("away_name", "").lower(), g.get("home_name", "").lower())
-        for g in games
+        for g in pregame_games
     }
     matched_event_ids: List[str] = []
     for ev in events_list:
@@ -627,7 +646,7 @@ def fetch_the_odds_api_props(
                 pass
         a_name = str(ev.get("away_team", "")).lower()
         h_name = str(ev.get("home_team", "")).lower()
-        if ev_et_date == date_str or (a_name, h_name) in game_names:
+        if (a_name, h_name) in game_names or (ev_et_date == date_str and any(a_name in gn or h_name in gn for gn in game_names)):
             matched_event_ids.append(str(ev["id"]))
 
     if not matched_event_ids:
