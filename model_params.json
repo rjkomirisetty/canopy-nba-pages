@@ -1,8 +1,8 @@
 {
-  "updated_at_utc": "2026-12-10T03:53:16Z",
-  "graded_sample": 182,
-  "graded_brier": 0.2537,
-  "graded_hit_rate": 45.05,
+  "updated_at_utc": "2026-12-10T19:00:29Z",
+  "graded_sample": 189,
+  "graded_brier": 0.2525,
+  "graded_hit_rate": 46.56,
   "stat_shrinkage_mult": {
     "Rebs+Asts": 1.15,
     "Pts+Asts": 0.85,
