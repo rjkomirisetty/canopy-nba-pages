@@ -25,6 +25,7 @@ Isotonic Calibration & Pre-Tip Grading Ledger
 
 import argparse
 import concurrent.futures
+import gzip
 import json
 import math
 import os
@@ -42,6 +43,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEDGER_PATH = os.path.join(BASE_DIR, "predictions_ledger.json")
 DEFAULT_ODDS_CACHE_PATH = os.path.join(BASE_DIR, "odds_cache.json")
 DEFAULT_MODEL_PARAMS_PATH = os.path.join(BASE_DIR, "model_params.json")
+DEFAULT_HIST_BOXSCORES_PATH = os.path.join(BASE_DIR, "historical_boxscores.json.gz")
 ODDS_CACHE_TTL_SECONDS = 21600  # 6-hour cache (~2-3 refreshes/day) to stay within 500/mo free tier
 
 CANONICAL_TEAM_MAP = {
@@ -570,6 +572,13 @@ ODDS_API_MARKET_MAP = {
 }
 
 
+def _norm_odds_team(name: str) -> str:
+    s = str(name or "").lower().strip()
+    if s.startswith("la "):
+        s = "los angeles " + s[3:]
+    return s
+
+
 def fetch_the_odds_api_props(
     date_str: str,
     games: List[Dict[str, Any]],
@@ -577,8 +586,8 @@ def fetch_the_odds_api_props(
 ) -> Dict[Tuple[str, str], Dict[str, Dict[str, Any]]]:
     """
     Fetches real US sportsbook player prop lines & odds from The Odds API v4
-    using `ODDS_API_KEY` from the environment, cached per date for 90 minutes
-    in `odds_cache.json` to stay comfortably within the 500/month free tier.
+    using `ODDS_API_KEY` from the environment, cached per date for 6 hours
+    when non-empty (or 30 minutes when empty) in `odds_cache.json`.
     """
     if not games:
         return {}
@@ -592,20 +601,24 @@ def fetch_the_odds_api_props(
             cache_data = {}
 
     cached_date = cache_data.get(date_str)
-    if isinstance(cached_date, dict) and (now_ts - float(cached_date.get("fetched_ts", 0))) < ODDS_CACHE_TTL_SECONDS:
-        out: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
-        for k_str, books in (cached_date.get("books_by_prop") or {}).items():
-            if "::" in k_str:
-                pk, st = k_str.split("::", 1)
-                out[(pk, st)] = books
-        return out
+    cached_books_raw = (cached_date.get("books_by_prop") or {}) if isinstance(cached_date, dict) else {}
+    if isinstance(cached_date, dict):
+        age_sec = now_ts - float(cached_date.get("fetched_ts", 0))
+        ttl = ODDS_CACHE_TTL_SECONDS if len(cached_books_raw) > 0 else 1800
+        if age_sec < ttl:
+            out: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+            for k_str, books in cached_books_raw.items():
+                if "::" in k_str:
+                    pk, st = k_str.split("::", 1)
+                    out[(pk, st)] = books
+            return out
 
     pregame_games = [g for g in games if g.get("is_pregame")]
     if not pregame_games:
         # Don't spend API credits on already-started or finished games; use cache if available
-        if isinstance(cached_date, dict):
+        if cached_books_raw:
             out_stale: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
-            for k_str, books in (cached_date.get("books_by_prop") or {}).items():
+            for k_str, books in cached_books_raw.items():
                 if "::" in k_str:
                     pk, st = k_str.split("::", 1)
                     out_stale[(pk, st)] = books
@@ -620,18 +633,22 @@ def fetch_the_odds_api_props(
     events_url = f"{base_url}/events?apiKey={api_key}"
     events_list, _ = http_get_json(events_url, timeout=8.0)
     if not isinstance(events_list, list):
-        if isinstance(cached_date, dict):
+        if cached_books_raw:
             out_fb: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
-            for k_str, books in (cached_date.get("books_by_prop") or {}).items():
+            for k_str, books in cached_books_raw.items():
                 if "::" in k_str:
                     pk, st = k_str.split("::", 1)
                     out_fb[(pk, st)] = books
             return out_fb
         return {}
 
-    game_names = {
-        (g.get("away_name", "").lower(), g.get("home_name", "").lower())
+    game_pairs = [
+        (_norm_odds_team(g.get("away_name", "")), _norm_odds_team(g.get("home_name", "")))
         for g in pregame_games
+    ]
+    game_nick_pairs = {
+        (aw.split()[-1] if aw else "", hm.split()[-1] if hm else "")
+        for aw, hm in game_pairs
     }
     matched_event_ids: List[str] = []
     for ev in events_list:
@@ -644,12 +661,24 @@ def fetch_the_odds_api_props(
                 ev_et_date = datetime.fromisoformat(commence.replace("Z", "+00:00")).astimezone(ET_ZONE).strftime("%Y-%m-%d")
             except Exception:
                 pass
-        a_name = str(ev.get("away_team", "")).lower()
-        h_name = str(ev.get("home_team", "")).lower()
-        if (a_name, h_name) in game_names or (ev_et_date == date_str and any(a_name in gn or h_name in gn for gn in game_names)):
+        a_name = _norm_odds_team(ev.get("away_team", ""))
+        h_name = _norm_odds_team(ev.get("home_team", ""))
+        a_nick = a_name.split()[-1] if a_name else ""
+        h_nick = h_name.split()[-1] if h_name else ""
+        if (a_name, h_name) in game_pairs or (a_nick, h_nick) in game_nick_pairs:
+            if not ev_et_date or ev_et_date == date_str:
+                matched_event_ids.append(str(ev["id"]))
+        elif ev_et_date == date_str and any((a_nick and a_nick in gn[0]) or (h_nick and h_nick in gn[1]) for gn in game_pairs):
             matched_event_ids.append(str(ev["id"]))
 
     if not matched_event_ids:
+        if cached_books_raw:
+            out_nc: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+            for k_str, books in cached_books_raw.items():
+                if "::" in k_str:
+                    pk, st = k_str.split("::", 1)
+                    out_nc[(pk, st)] = books
+            return out_nc
         return {}
 
     markets_param = ",".join(ODDS_API_MARKET_MAP.keys())
@@ -681,19 +710,27 @@ def fetch_the_odds_api_props(
                     if "over" in q and "under" in q:
                         books_by_prop.setdefault((pk, stat_name), {})[bm_title] = q
 
-    try:
-        serializable = {f"{pk}::{st}": books for (pk, st), books in books_by_prop.items()}
-        cache_data[date_str] = {
-            "fetched_ts": now_ts,
-            "fetched_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "books_by_prop": serializable,
-        }
-        tmp_c = f"{cache_path}.tmp"
-        with open(tmp_c, "w", encoding="utf-8") as f:
-            f.write(json.dumps(cache_data, indent=2))
-        os.replace(tmp_c, cache_path)
-    except Exception:
-        pass
+    if books_by_prop or not cached_books_raw:
+        try:
+            serializable = {f"{pk}::{st}": books for (pk, st), books in books_by_prop.items()}
+            cache_data[date_str] = {
+                "fetched_ts": now_ts,
+                "fetched_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "books_by_prop": serializable,
+            }
+            tmp_c = f"{cache_path}.tmp"
+            with open(tmp_c, "w", encoding="utf-8") as f:
+                f.write(json.dumps(cache_data, indent=2))
+            os.replace(tmp_c, cache_path)
+        except Exception:
+            pass
+    elif cached_books_raw:
+        out_keep: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+        for k_str, books in cached_books_raw.items():
+            if "::" in k_str:
+                pk, st = k_str.split("::", 1)
+                out_keep[(pk, st)] = books
+        return out_keep
 
     return books_by_prop
 
@@ -1004,13 +1041,32 @@ def _build_minutes_features(history: List[Dict[str, Any]], is_home: float, is_b2
     return [1.0, s_min, l5_min, l3_min, min_std, is_home, is_b2b], fallback
 
 
-def train_minutes_and_stat_models(player_logs: List[Dict[str, Any]]) -> Dict[str, Any]:
+def load_historical_boxscores(path: str = DEFAULT_HIST_BOXSCORES_PATH) -> List[Dict[str, Any]]:
+    if not os.path.isfile(path):
+        return []
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            raw = json.loads(f.read())
+        return [
+            item for item in (raw.get("player_seasons") or [])
+            if isinstance(item, dict) and len(item.get("all_games") or []) >= 6
+        ]
+    except Exception:
+        return []
+
+
+def train_minutes_and_stat_models(
+    player_logs: List[Dict[str, Any]],
+    historical_logs: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
     """
     Trains pure-Python Ridge Regression models on strict expanding-window
-    historical features (zero look-ahead leakage) across all fetched ESPN logs:
+    historical features (zero look-ahead leakage) across multi-season cached
+    box scores + live current-season ESPN logs:
     1) Minutes prediction model
     2) Per-stat projection models for Points, Rebounds, Assists, PRA, 3-PT Made
     """
+    all_training_logs = (historical_logs or []) + player_logs
     min_X: List[List[float]] = []
     min_y: List[float] = []
 
@@ -1025,7 +1081,7 @@ def train_minutes_and_stat_models(player_logs: List[Dict[str, Any]]) -> Dict[str
     stat_y: Dict[str, List[float]] = {s[0]: [] for s in stat_fields}
 
     # First pass: collect minutes training samples
-    for p_entry in player_logs:
+    for p_entry in all_training_logs:
         games = p_entry.get("all_games", [])
         if len(games) < 6:
             continue
@@ -1039,7 +1095,7 @@ def train_minutes_and_stat_models(player_logs: List[Dict[str, Any]]) -> Dict[str
     min_weights = fit_ridge_regression(min_X, min_y, alpha=25.0)
 
     # Second pass: collect per-stat training samples using minutes model predictions
-    for p_entry in player_logs:
+    for p_entry in all_training_logs:
         games = p_entry.get("all_games", [])
         if len(games) < 6:
             continue
@@ -1682,7 +1738,8 @@ def fetch_espn_context(date_str: str) -> Dict[str, Any]:
                     live_player_logs.append(res)
                     logs_by_player_key[normalize_player_key(res["name"])] = res
 
-    ml_models = train_minutes_and_stat_models(live_player_logs)
+    historical_logs = load_historical_boxscores()
+    ml_models = train_minutes_and_stat_models(live_player_logs, historical_logs=historical_logs)
     backtest_report = run_walk_forward_backtest(live_player_logs)
 
     return {
@@ -1737,6 +1794,17 @@ def score_slate_with_prizepicks(
     for g in games:
         game_by_team[g["away"]] = g
         game_by_team[g["home"]] = g
+
+    team_game_date_sets: Dict[str, set] = {}
+    for pl in live_player_logs:
+        t_abbr = pl.get("team", "")
+        if not t_abbr:
+            continue
+        d_set = team_game_date_sets.setdefault(t_abbr, set())
+        for gm in pl.get("all_games", []):
+            if gm.get("et_date"):
+                d_set.add(gm["et_date"])
+    team_game_dates: Dict[str, List[str]] = {t: sorted(ds) for t, ds in team_game_date_sets.items()}
 
     stat_lookup_fields = {
         "Points": ("ppg", "l10_pts", "pts", 0.21),
@@ -1857,23 +1925,49 @@ def score_slate_with_prizepicks(
             except Exception:
                 pass
 
-        # Position-weighted teammate injury boost
+        # Fresh vs. Ongoing teammate injury redistribution
         p_grp = pos_group(p_info["pos"])
         team_out_entries = [
             v for v in injuries_map.values()
             if v.get("team") == team and v.get("status") in ("OUT", "DOUBTFUL") and normalize_player_key(v.get("name", "")) != p_key
         ]
         vacated_min_boost = 0.0
-        if p_info["season_min"] >= 16.0:
-            for v in team_out_entries:
-                v_grp = pos_group(v.get("pos", "G/F"))
-                vacated_min_boost += 1.1 if v_grp == p_grp else 0.45
-            vacated_min_boost = min(3.6, vacated_min_boost)
+        fresh_out_names: List[str] = []
+        ongoing_out_names: List[str] = []
+        t_dates = team_game_dates.get(team, [])
+        for v in team_out_entries:
+            v_key = normalize_player_key(v.get("name", ""))
+            v_info = logs_by_player_key.get(v_key)
+            v_last_date = v_info.get("last_game_et_date", "") if v_info else ""
+            v_season_min = float(v_info.get("season_min", 0.0)) if v_info else 0.0
 
-        team_out_names = [v["name"] for v in team_out_entries]
+            if not v_info or not v_last_date or v_season_min < 10.0:
+                freshness_w = 0.0
+            else:
+                games_missed = sum(1 for d in t_dates if d > v_last_date)
+                if games_missed <= 2:
+                    freshness_w = 1.0
+                elif games_missed <= 5:
+                    freshness_w = 0.45
+                else:
+                    freshness_w = 0.0
+
+            if freshness_w > 0.0:
+                fresh_out_names.append(v["name"])
+                if p_info["season_min"] >= 16.0:
+                    v_grp = pos_group(v.get("pos", "G/F"))
+                    base_bump = 1.1 if v_grp == p_grp else 0.45
+                    vacated_min_boost += base_bump * freshness_w
+            else:
+                ongoing_out_names.append(v["name"])
+
+        vacated_min_boost = min(3.6, round(vacated_min_boost, 2))
+
         env_notes = []
-        if team_out_names:
-            env_notes.append(f"Out: {', '.join(team_out_names[:3])} (+{vacated_min_boost:.1f}m)")
+        if fresh_out_names:
+            env_notes.append(f"Fresh Out: {', '.join(fresh_out_names[:3])} (+{vacated_min_boost:.1f}m)")
+        elif ongoing_out_names:
+            env_notes.append(f"Ongoing Out (baked in): {', '.join(ongoing_out_names[:2])}")
         if is_b2b:
             env_notes.append("B2B")
         if abs(opp_def_mult - 1.0) >= 0.015:

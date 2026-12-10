@@ -1,0 +1,32 @@
+name: Scrape Historical NBA Box Scores
+
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: "Space-separated ESPN season end-years (e.g. 2023 2024 2025 2026)"
+        required: false
+        default: "2023 2024 2025 2026"
+
+permissions:
+  contents: write
+
+jobs:
+  scrape-history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Scrape multi-season NBA box scores
+        run: python3 scrape_historical_boxscores.py --seasons ${{ github.event.inputs.seasons }}
+      - name: Commit historical_boxscores.json.gz
+        run: |
+          git config user.name "canopy-nba-bot"
+          git config user.email "canopy-nba-bot@users.noreply.github.com"
+          git add historical_boxscores.json.gz
+          if ! git diff --staged --quiet; then
+            git commit -m "Update multi-season historical NBA box scores"
+            git push
+          fi
