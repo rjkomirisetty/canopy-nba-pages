@@ -699,6 +699,7 @@
 
       if (p.playerStatus === 'OUT') {
         p.projDiff = p.ppLine != null ? Number((0 - p.ppLine).toFixed(1)) : null;
+        p.zScore = null;
         p.lineDiscrepancy = null;
         p.blendedOver = 0.0;
         p.blendedUnder = 0.0;
@@ -711,6 +712,7 @@
 
       if (p.ppLine == null || p.projected == null || p.gamelogAvailable === false) {
         p.projDiff = null;
+        p.zScore = null;
         p.lineDiscrepancy = null;
         p.blendedOver = null;
         p.blendedUnder = null;
@@ -736,6 +738,7 @@
       p.l10Avg = Number(l10Mean.toFixed(1));
       p.l5Avg = Number(l5Mean.toFixed(1));
       p.empStd = std;
+      p.zScore = Number((Math.abs(p.projected - p.ppLine) / Math.max(0.5, std)).toFixed(3));
       p.lineDiscrepancy = (p.hasMarketOdds && p.bookLine != null) ? Number((p.bookLine - p.ppLine).toFixed(1)) : null;
 
       let hits10 = 0, misses10 = 0;
@@ -1954,6 +1957,16 @@
       renderSlipSummary();
     }
 
+    function slipPriorityTier(p) {
+      const hasMkt = Boolean(p.hasMarketOdds);
+      const z = Number(p.zScore || 0);
+      const edge = Number(p.edge ?? -999);
+      if (hasMkt && z >= 0.40 && edge > 0) return 3;
+      if (hasMkt && edge > 0) return 2;
+      if (z >= 0.40 && edge > 0) return 1;
+      return 0;
+    }
+
     function autoFillBestSlip() {
       const activeProps = appState.props.filter(p => p.playerStatus !== 'OUT' && !isPlayerRuledOut(p.name) && p.lineType === 'standard' && p.hitProb != null && p.edge != null && (!appState.futureOnly || p.isFuture));
       if (activeProps.length === 0) {
@@ -1961,25 +1974,29 @@
         return;
       }
       const sorted = [...activeProps].sort((a, b) => {
+        const tDiff = slipPriorityTier(b) - slipPriorityTier(a);
+        if (tDiff !== 0) return tDiff;
         if (b.edge !== a.edge) return b.edge - a.edge;
-        const stdA = (a.lineType || 'standard') === 'standard' ? 1 : 0;
-        const stdB = (b.lineType || 'standard') === 'standard' ? 1 : 0;
-        return stdB - stdA;
+        return Number(b.zScore || 0) - Number(a.zScore || 0);
       });
       const targetCount = SLIP_RULES[appState.slipStructure].legs || 5;
       const picked = [];
+      const pickedProps = [];
       const seenPlayers = new Set();
       for (const p of sorted) {
         const pk = normalizePlayerKey(p.name);
         if (seenPlayers.has(pk)) continue;
         seenPlayers.add(pk);
         picked.push({ id: p.id, side: p.recommendedSide });
+        pickedProps.push(p);
         if (picked.length >= targetCount) break;
       }
       appState.slipSelections = picked;
       renderPropCards();
       renderSlipSummary();
-      showToast(`Auto-selected top ${appState.slipSelections.length} distinct-player +EV plays (payout-adjusted).`);
+      const tier3Count = pickedProps.filter(p => slipPriorityTier(p) === 3).length;
+      const mktCount = pickedProps.filter(p => p.hasMarketOdds).length;
+      showToast(`Auto-filled ${picked.length} legs: ${tier3Count} Market+Z≥0.40, ${mktCount} market-anchored.`);
     }
 
     function clearSlip() {

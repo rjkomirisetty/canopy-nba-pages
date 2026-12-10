@@ -106,6 +106,83 @@ def pos_group(pos: str) -> str:
     return "F"
 
 
+ARCHETYPE_NAMES = [
+    "Offensive Engine",     # 0: High-usage creator (scorer + passer)
+    "Volume 3PT Scorer",    # 1: High-usage perimeter shooter
+    "Slasher / Creator",    # 2: Rim/mid-range scorer
+    "3-and-D Spacer",       # 3: Low-usage perimeter floor spacer
+    "Stretch / Play Big",   # 4: Floor-spacing or playmaking big
+    "Interior Anchor",      # 5: Rim-running / rebounding big
+    "Glue / Role Player",   # 6: Balanced low-usage rotation
+]
+
+
+def classify_player_archetype(pos: str, usg: float, pts36: float, reb36: float, ast36: float, tpa36: float) -> int:
+    p = str(pos or "").upper()
+    is_big = ("C" in p and "G" not in p) or (reb36 >= 8.2 and tpa36 < 4.5)
+    if is_big:
+        if tpa36 >= 2.5 or ast36 >= 3.8:
+            return 4
+        return 5
+    if usg >= 24.5 and ast36 >= 5.0:
+        return 0
+    if usg >= 21.5 and tpa36 >= 5.5:
+        return 1
+    if usg >= 19.5:
+        return 2
+    if tpa36 >= 4.2:
+        return 3
+    return 6
+
+
+def _player_archetype_from_games(pos: str, games: List[Dict[str, Any]]) -> int:
+    n_h = len(games)
+    if n_h == 0:
+        return 6
+    hist_min_sum = max(10.0, sum(float(g.get("min", 0.0)) for g in games))
+    usg_avg = sum(float(g.get("usg", 20.0)) for g in games) / n_h
+    pts36 = 36.0 * sum(float(g.get("pts", 0.0)) for g in games) / hist_min_sum
+    reb36 = 36.0 * sum(float(g.get("reb", 0.0)) for g in games) / hist_min_sum
+    ast36 = 36.0 * sum(float(g.get("ast", 0.0)) for g in games) / hist_min_sum
+    tpa36 = 36.0 * sum(float(g.get("tpa", 0.0)) for g in games) / hist_min_sum
+    return classify_player_archetype(pos, usg_avg, pts36, reb36, ast36, tpa36)
+
+
+def compute_defense_vs_archetype_table(player_logs: List[Dict[str, Any]]) -> Dict[Tuple[str, int, str], float]:
+    """
+    Computes Bayesian-shrunk Opponent Defense-vs-Archetype multipliers
+    (opp_abbr, archetype_id, stat_field) -> mult in [0.85, 1.15].
+    """
+    acc: Dict[Tuple[str, int, str], List[float]] = {}
+    fields = ("pts", "reb", "ast", "pra", "tpm", "pr", "pa", "ra")
+    for p_entry in player_logs:
+        games = p_entry.get("all_games", [])
+        if len(games) < 6:
+            continue
+        pos = p_entry.get("pos", "G/F")
+        arch = _player_archetype_from_games(pos, games)
+        avgs = {f: sum(float(g.get(f, 0.0)) for g in games) / len(games) for f in fields}
+        for g in games:
+            opp = g.get("opp_abbr", "")
+            if not opp:
+                continue
+            for f in fields:
+                m = avgs[f]
+                if m < 1.0:
+                    continue
+                bucket = acc.setdefault((opp, arch, f), [0.0, 0.0])
+                bucket[0] += float(g.get(f, 0.0))
+                bucket[1] += m
+
+    table: Dict[Tuple[str, int, str], float] = {}
+    for k, (s_act, s_exp) in acc.items():
+        # Bayesian shrinkage toward 1.0 (prior weight = 25 * avg_stat)
+        prior_w = 120.0 if k[2] in ("pts", "pra", "pr", "pa") else 45.0
+        mult = (s_act + prior_w) / (s_exp + prior_w)
+        table[k] = round(max(0.85, min(1.15, mult)), 4)
+    return table
+
+
 def http_get_json(url: str, timeout: float = 8.0, extra_headers: Optional[Dict[str, str]] = None) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     headers = {
         "User-Agent": (
@@ -1138,6 +1215,15 @@ def train_minutes_and_stat_models(
     stat_X: Dict[str, List[List[float]]] = {s[0]: [] for s in stat_fields}
     stat_y: Dict[str, List[float]] = {s[0]: [] for s in stat_fields}
 
+    # Build per-season defense-vs-archetype tables for training features
+    logs_by_season: Dict[Any, List[Dict[str, Any]]] = {}
+    for p_entry in all_training_logs:
+        logs_by_season.setdefault(p_entry.get("season", 2026), []).append(p_entry)
+    def_arch_by_season: Dict[Any, Dict[Tuple[str, int, str], float]] = {
+        s_key: compute_defense_vs_archetype_table(s_logs)
+        for s_key, s_logs in logs_by_season.items()
+    }
+
     # First pass: collect minutes training samples
     for p_entry in all_training_logs:
         games = p_entry.get("all_games", [])
@@ -1157,6 +1243,8 @@ def train_minutes_and_stat_models(
         games = p_entry.get("all_games", [])
         if len(games) < 6:
             continue
+        p_arch = _player_archetype_from_games(p_entry.get("pos", "G/F"), games)
+        s_def_arch = def_arch_by_season.get(p_entry.get("season", 2026), {})
         for t in range(5, len(games)):
             history = games[:t]
             target = games[t]
@@ -1165,6 +1253,7 @@ def train_minutes_and_stat_models(
             hist_min_sum = max(10.0, sum(g["min"] for g in history))
             l10_hist = history[-10:]
             l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
+            opp_abbr = target.get("opp_abbr", "")
 
             for stat_name, field, min_thresh in stat_fields:
                 vals = [float(g[field]) for g in history]
@@ -1175,6 +1264,7 @@ def train_minutes_and_stat_models(
                 l10_rate = sum(float(g[field]) for g in l10_hist) / l10_min_sum
                 l5_mean = sum(vals[-5:]) / min(5, len(vals))
                 opp_mult = float(target.get("opp_def_mult", 1.0))
+                opp_arch_mult = float(s_def_arch.get((opp_abbr, p_arch, field), 1.0))
 
                 s_feats = [
                     1.0,
@@ -1184,6 +1274,7 @@ def train_minutes_and_stat_models(
                     target.get("is_home", 0.5),
                     target.get("is_b2b", 0.0),
                     (opp_mult - 1.0) * mean_val,
+                    (opp_arch_mult - 1.0) * mean_val,
                 ]
                 stat_X[stat_name].append(s_feats)
                 stat_y[stat_name].append(float(target[field]))
@@ -1192,11 +1283,14 @@ def train_minutes_and_stat_models(
         s_name: fit_ridge_regression(stat_X[s_name], stat_y[s_name], alpha=35.0)
         for s_name, _, _ in stat_fields
     }
+    live_arch_logs = player_logs + [g for g in (historical_logs or []) if g.get("season") == 2026]
+    def_arch_table = compute_defense_vs_archetype_table(live_arch_logs if live_arch_logs else all_training_logs)
 
     return {
         "minutes_weights": min_weights,
         "minutes_samples": len(min_y),
         "stat_weights": stat_weights,
+        "def_arch_table": def_arch_table,
     }
 
 
@@ -1217,6 +1311,8 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
         ("3-PT Made", "tpm", 1.2),
     ]
 
+    def_arch_table = compute_defense_vs_archetype_table(player_logs)
+
     # Collect chronological observations sorted by game_num / et_date
     obs_list: List[Dict[str, Any]] = []
     for p_entry in player_logs:
@@ -1225,6 +1321,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             continue
         p_name = p_entry.get("name", "Player")
         p_team = p_entry.get("team", "NBA")
+        p_arch = _player_archetype_from_games(p_entry.get("pos", "G/F"), games)
 
         for t in range(5, len(games)):
             history = games[:t]
@@ -1238,6 +1335,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             obs_list.append({
                 "sort_key": (target.get("et_date") or f"G{t:03d}", t),
                 "player": f"{p_name} ({p_team})",
+                "arch": p_arch,
                 "game_num": t + 1,
                 "history": history,
                 "target": target,
@@ -1285,6 +1383,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
         hist_min_sum = max(10.0, sum(g["min"] for g in history))
         l10_hist = history[-10:]
         l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
+        opp_abbr = target.get("opp_abbr", "")
         for s_name, field, min_thresh in stat_fields:
             vals = [float(g[field]) for g in history]
             mean_val = sum(vals) / len(vals)
@@ -1294,9 +1393,11 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             l10_rate = sum(float(g[field]) for g in l10_hist) / l10_min_sum
             l5_mean = sum(vals[-5:]) / min(5, len(vals))
             opp_mult = float(target.get("opp_def_mult", 1.0))
+            opp_arch_mult = float(def_arch_table.get((opp_abbr, o["arch"], field), 1.0))
             stat_X_tr[s_name].append([
                 1.0, exp_min * s_rate, exp_min * l10_rate, l5_mean,
-                target.get("is_home", 0.5), target.get("is_b2b", 0.0), (opp_mult - 1.0) * mean_val
+                target.get("is_home", 0.5), target.get("is_b2b", 0.0),
+                (opp_mult - 1.0) * mean_val, (opp_arch_mult - 1.0) * mean_val
             ])
             stat_y_tr[s_name].append(float(target[field]))
 
@@ -1311,6 +1412,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
         hist_min_sum = max(10.0, sum(g["min"] for g in history))
         l10_hist = history[-10:]
         l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
+        opp_abbr = target.get("opp_abbr", "")
 
         for stat_name, field, min_thresh in stat_fields:
             vals = [float(g[field]) for g in history]
@@ -1327,11 +1429,13 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             l10_rate = sum(float(g[field]) for g in l10_hist) / l10_min_sum
             l5_mean = sum(vals[-5:]) / min(5, len(vals))
             opp_mult = float(target.get("opp_def_mult", 1.0))
+            opp_arch_mult = float(def_arch_table.get((opp_abbr, o["arch"], field), 1.0))
 
             baseline_proj = round(0.65 * (o["simple_exp_min"] * s_rate) + 0.35 * l5_mean, 2)
             ml_feats = [
                 1.0, exp_min * s_rate, exp_min * l10_rate, l5_mean,
-                target.get("is_home", 0.5), target.get("is_b2b", 0.0), (opp_mult - 1.0) * mean_val
+                target.get("is_home", 0.5), target.get("is_b2b", 0.0),
+                (opp_mult - 1.0) * mean_val, (opp_arch_mult - 1.0) * mean_val
             ]
             ml_proj = max(0.2, round(predict_ridge(stat_w_tr.get(stat_name), ml_feats, baseline_proj), 2))
 
@@ -1847,6 +1951,7 @@ def score_slate_with_prizepicks(
 
     min_weights = ml_models.get("minutes_weights")
     stat_weights = ml_models.get("stat_weights") or {}
+    def_arch_table = ml_models.get("def_arch_table") or {}
 
     game_by_team: Dict[str, Dict[str, Any]] = {}
     for g in games:
@@ -1949,6 +2054,8 @@ def score_slate_with_prizepicks(
                 "scheme_mult": None,
                 "projected": None,
                 "proj_diff": None,
+                "std_dev": None,
+                "z_score": None,
                 "dist_model": "Unavailable (No ESPN Gamelog)",
                 "shrinkage_lambda": None,
                 "blended_over": None,
@@ -2049,7 +2156,13 @@ def score_slate_with_prizepicks(
         l10_rate = sum(float(gm[raw_field]) for gm in l10_games) / l10_min_sum
         l5_avg = sum(l10_arr[-5:]) / max(1, len(l10_arr[-5:]))
 
-        fallback_proj = (0.65 * (exp_min * rate_per_min) + 0.35 * l5_avg) * opp_def_mult * pace_mult
+        p_arch = _player_archetype_from_games(p_info["pos"], all_games)
+        opp_arch_mult = float(def_arch_table.get((opp, p_arch, raw_field), 1.0))
+        arch_tag = ARCHETYPE_NAMES[p_arch]
+        if abs(opp_arch_mult - 1.0) >= 0.02:
+            arch_tag = f"{arch_tag} (Opp Arch {opp_arch_mult:.2f}x)"
+
+        fallback_proj = (0.65 * (exp_min * rate_per_min) + 0.35 * l5_avg) * opp_def_mult * opp_arch_mult * pace_mult
         if stat_name in stat_weights and stat_weights[stat_name]:
             ml_feats = [
                 1.0,
@@ -2059,6 +2172,7 @@ def score_slate_with_prizepicks(
                 is_home,
                 is_b2b,
                 (opp_def_mult - 1.0) * season_avg,
+                (opp_arch_mult - 1.0) * season_avg,
             ]
             raw_ml_proj = predict_ridge(stat_weights[stat_name], ml_feats, fallback_proj)
             proj_val = round(max(0.2, raw_ml_proj * pace_mult), 1)
@@ -2112,6 +2226,7 @@ def score_slate_with_prizepicks(
             rec_side = "MORE" if cal_over >= 0.50 else "LESS"
             hit_prob = cal_over if rec_side == "MORE" else cal_under
         edge_pct = round((hit_prob * leg_factor - breakeven) * 100.0, 2)
+        z_score = round(abs(proj_val - pp_line) / max(0.5, std_dev), 3)
 
         props.append({
             "id": f"{p_key.replace(' ', '_')}_{stat_name.lower()}_{line_type}",
@@ -2145,6 +2260,8 @@ def score_slate_with_prizepicks(
             "scheme_mult": round(exp_min / max(12.0, season_min), 3),
             "projected": proj_val,
             "proj_diff": round(proj_val - pp_line, 1),
+            "std_dev": std_dev,
+            "z_score": z_score,
             "dist_model": f"{dist_label} + Ridge ML",
             "shrinkage_lambda": eff_lambda,
             "blended_over": cal_over,
@@ -2155,7 +2272,7 @@ def score_slate_with_prizepicks(
             "l10": l10_arr,
             "l10_hits": l10_hits,
             "l10_misses": l10_misses,
-            "scheme_tag": f"{dynamic_inj_note} • {p_info['games_played']}G ESPN Box Scores",
+            "scheme_tag": f"{dynamic_inj_note} • {arch_tag} • {p_info['games_played']}G ESPN Box Scores",
             "provenance": {
                 "model_version": MODEL_VERSION,
                 "pp_source": f"PrizePicks Live API ({line_type})",
@@ -2177,11 +2294,29 @@ def score_slate_with_prizepicks(
 
     ledger_summary = update_predictions_ledger(date_str, props, logs_by_player_key)
 
+    def _slip_priority_key(p: Dict[str, Any]) -> Tuple[int, float, float]:
+        has_mkt = bool(p.get("has_market_odds"))
+        z_val = float(p.get("z_score") or 0.0)
+        edge_v = float(p.get("edge_pct") or -999.0)
+        if has_mkt and z_val >= 0.40 and edge_v > 0:
+            tier = 3
+        elif has_mkt and edge_v > 0:
+            tier = 2
+        elif z_val >= 0.40 and edge_v > 0:
+            tier = 1
+        else:
+            tier = 0
+        return (tier, edge_v, z_val)
+
+    eligible_std = [
+        p for p in props
+        if p["line_type"] == "standard" and p["hit_prob"] is not None and p["player_status"] != "OUT"
+    ]
+    eligible_std.sort(key=_slip_priority_key, reverse=True)
+
     top_5_legs = []
     seen_p = set()
-    for p in props:
-        if p["line_type"] != "standard" or p["hit_prob"] is None or p["player_status"] == "OUT":
-            continue
+    for p in eligible_std:
         if p["name"] in seen_p:
             continue
         seen_p.add(p["name"])
