@@ -2,7 +2,7 @@ name: Update Live NBA Slate (ET Today & Tomorrow)
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -44,5 +44,6 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "chore: update live_slate.json & market odds ($(TZ=America/New_York date '+%Y-%m-%d %H:%M ET'))"
+            git pull --rebase origin main
             git push origin HEAD:main
           fi

@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   scrape-and-deploy:
@@ -32,18 +32,29 @@ jobs:
           python-version: "3.11"
 
       - name: Run Canopy V2.5 Live ESPN Game-Log & Walk-Forward Backtest Engine
+        if: github.event_name != 'push'
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
           python3 canopy_nba_engine.py --include-tomorrow --output live_slate.json
 
+      - name: Stage static site files
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          [ -f live_slate.json ] && cp live_slate.json _site/
+          [ -f predictions_ledger.json ] && cp predictions_ledger.json _site/
+          [ -f model_params.json ] && cp model_params.json _site/
+          [ -f odds_cache.json ] && cp odds_cache.json _site/
+          ls -lh _site
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload static site artifact (index.html + live_slate.json)
+      - name: Upload static site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "."
+          path: "_site"
 
       - name: Deploy to GitHub Pages
         id: deployment

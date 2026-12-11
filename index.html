@@ -235,6 +235,10 @@
               <input id="showAltLinesToggle" type="checkbox" onchange="toggleShowAltLines(this.checked)" class="accent-emerald-500 rounded" />
               <span>Show Goblins / Demons</span>
             </label>
+            <label class="flex items-center gap-1.5 text-[11px] text-stone-400 cursor-pointer select-none" title="Show only props with live sportsbook odds (Points, Rebounds, Assists, 3PM)">
+              <input id="marketOddsOnlyToggle" type="checkbox" onchange="toggleMarketOddsOnly(this.checked)" class="accent-emerald-500 rounded" />
+              <span>Market Odds Only</span>
+            </label>
             <label class="flex items-center gap-1.5 text-[11px] text-stone-400 cursor-pointer select-none">
               <input id="showOutPlayersToggle" type="checkbox" onchange="toggleShowOutPlayers(this.checked)" class="accent-rose-500 rounded" />
               <span>Show OUT Players</span>
@@ -579,6 +583,7 @@
       selectedCategory: 'ALL',
       selectedMatchup: 'ALL',
       futureOnly: false,
+      marketOddsOnly: false,
       showOutPlayers: false,
       showAltLines: false,
       directionFilter: 'ALL',
@@ -753,6 +758,21 @@
       p.l10Hits = hits10;
       p.l10Misses = misses10;
       p.l5Hits = hits5;
+
+      if (p._useEngineMath && !p._userEdited && p.engineHitProb != null && p.engineBlendedOver != null && p.engineBlendedUnder != null && p.engineRecommendedSide) {
+        p.projDiff = Number((p.projected - p.ppLine).toFixed(1));
+        if (p.engineZScore != null) p.zScore = Number(p.engineZScore);
+        p.blendedOver = Number(p.engineBlendedOver);
+        p.blendedUnder = Number(p.engineBlendedUnder);
+        const ltNorm = String(p.lineType || 'standard').toLowerCase();
+        const legFactor = ltNorm === 'goblin' ? 0.65 : (ltNorm === 'demon' ? 0.95 : 1.0);
+        p.legFactor = legFactor;
+        p.recommendedSide = (ltNorm === 'goblin' || ltNorm === 'demon') ? 'MORE' : p.engineRecommendedSide;
+        p.hitProb = p.recommendedSide === 'MORE' ? p.blendedOver : p.blendedUnder;
+        p.edge = Number(((p.hitProb * legFactor - breakeven) * 100).toFixed(2));
+        p.grade = p.edge >= 5.0 ? 'A+' : (p.edge >= 2.5 ? 'A' : (p.edge >= 0.5 ? 'B+' : (p.edge >= 0 ? 'B' : 'C-')));
+        return p;
+      }
 
       const overMidpoint = Math.floor(p.ppLine) + 0.5;
       const underMidpoint = Math.ceil(p.ppLine) - 0.5;
@@ -1379,6 +1399,14 @@
             baseStat: hasGamelog ? Number((sp.projected / (sp.scheme_mult || 1.0)).toFixed(1)) : null,
             schemeMult: sp.scheme_mult || 1.0,
             projected: sp.projected,
+            _useEngineMath: hasGamelog && sp.hit_prob != null && sp.blended_over != null,
+            _userEdited: false,
+            engineBlendedOver: sp.blended_over ?? null,
+            engineBlendedUnder: sp.blended_under ?? null,
+            engineHitProb: sp.hit_prob ?? null,
+            engineRecommendedSide: sp.recommended_side || null,
+            engineZScore: sp.z_score ?? null,
+            empStd: sp.std_dev ?? null,
             sourceBadge: (sp.provenance && sp.provenance.pp_source) || `PrizePicks Live (${lt})`,
             schemeTag: sp.scheme_tag || 'Live ESPN Gamelog',
             l10: Array.isArray(sp.l10) ? sp.l10 : [],
@@ -1424,6 +1452,7 @@
         const ppLiveKey = `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${ltKey}`;
         const livePpMatch = appState.livePpStandardMap && appState.livePpStandardMap[ppLiveKey];
         if (livePpMatch && livePpMatch.ppLine != null) {
+          if (livePpMatch.ppLine !== item.ppLine) item._userEdited = true;
           item.ppLine = livePpMatch.ppLine;
           item.sourceBadge = `PrizePicks Live (${ltKey})`;
         }
@@ -1591,6 +1620,12 @@
       renderPropCards();
     }
 
+    function toggleMarketOddsOnly(checked) {
+      appState.marketOddsOnly = Boolean(checked);
+      saveUserPrefsToStorage();
+      renderPropCards();
+    }
+
     function renderMatchupPills() {
       const container = document.getElementById('matchupPillsContainer');
       const activeGames = appState.futureOnly ? appState.games.filter(g => g.isFuture) : appState.games;
@@ -1638,6 +1673,7 @@
       const p = appState.props.find(x => x.id === propId);
       if (!p) return;
       p.ppLine = Math.max(0.5, Number((p.ppLine + delta).toFixed(1)));
+      p._userEdited = true;
       recalculatePropMath(p);
       renderPropCards();
       renderSlipSummary();
@@ -1657,6 +1693,7 @@
         p.lineType = 'demon';
         p.ppLine = p.demonSwapLine;
       }
+      p._userEdited = true;
       recalculatePropMath(p);
       renderPropCards();
       renderSlipSummary();
@@ -1672,6 +1709,7 @@
       let filtered = appState.props.filter(p => {
         const lt = (p.lineType || 'standard').toLowerCase();
         if (!appState.showAltLines && (lt === 'goblin' || lt === 'demon')) return false;
+        if (appState.marketOddsOnly && !p.hasMarketOdds) return false;
         if (!appState.showOutPlayers && (p.playerStatus === 'OUT' || isPlayerRuledOut(p.name))) return false;
         if (appState.futureOnly && !p.isFuture) return false;
         if (appState.selectedCategory !== 'ALL' && p.statType !== appState.selectedCategory) return false;
@@ -1726,6 +1764,7 @@
       const basePool = appState.props.filter(p => {
         const lt = (p.lineType || 'standard').toLowerCase();
         if (!appState.showAltLines && (lt === 'goblin' || lt === 'demon')) return false;
+        if (appState.marketOddsOnly && !p.hasMarketOdds) return false;
         if (!appState.showOutPlayers && (p.playerStatus === 'OUT' || isPlayerRuledOut(p.name))) return false;
         if (appState.futureOnly && !p.isFuture) return false;
         if (appState.selectedMatchup !== 'ALL' && p.matchup !== appState.selectedMatchup) return false;
@@ -2296,6 +2335,7 @@
       p.baseStat = baseStat;
       p.schemeMult = parseFloat(document.getElementById('simSchemeMult').value) || 1.0;
       p.projected = Number((baseStat * p.schemeMult).toFixed(1));
+      p._userEdited = true;
 
       recalculatePropMath(p);
 
@@ -2506,6 +2546,7 @@
           wager: Number(document.getElementById('wagerInput').value) || 25,
           bankroll: Number(document.getElementById('bankrollInput').value) || 1000,
           slipStructure: appState.slipStructure,
+          marketOddsOnly: appState.marketOddsOnly,
           customPropsByDate: appState.customPropsByDate
         };
         localStorage.setItem('canopy_nba_prefs_v4', JSON.stringify(payload));
@@ -2523,6 +2564,11 @@
         if (data.slipStructure && SLIP_RULES[data.slipStructure]) {
           appState.slipStructure = data.slipStructure;
           if (document.getElementById('slipStructureSelect')) document.getElementById('slipStructureSelect').value = data.slipStructure;
+        }
+        if (typeof data.marketOddsOnly === 'boolean') {
+          appState.marketOddsOnly = data.marketOddsOnly;
+          const mktToggle = document.getElementById('marketOddsOnlyToggle');
+          if (mktToggle) mktToggle.checked = data.marketOddsOnly;
         }
         if (data.customPropsByDate && typeof data.customPropsByDate === 'object') {
           appState.customPropsByDate = data.customPropsByDate;
