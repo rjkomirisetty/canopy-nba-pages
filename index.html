@@ -1498,12 +1498,16 @@
       merged.sort((a, b) => {
         if (a.playerStatus === 'OUT' && b.playerStatus !== 'OUT') return 1;
         if (b.playerStatus === 'OUT' && a.playerStatus !== 'OUT') return -1;
-        const eA = a.edge != null ? a.edge : -999;
-        const eB = b.edge != null ? b.edge : -999;
-        if (eB !== eA) return eB - eA;
         const stdA = (a.lineType || 'standard') === 'standard' ? 1 : 0;
         const stdB = (b.lineType || 'standard') === 'standard' ? 1 : 0;
         if (stdB !== stdA) return stdB - stdA;
+        const tDiff = slipPriorityTier(b) - slipPriorityTier(a);
+        if (tDiff !== 0) return tDiff;
+        const eA = a.edge != null ? a.edge : -999;
+        const eB = b.edge != null ? b.edge : -999;
+        if (eB !== eA) return eB - eA;
+        const zDiff = Number(b.zScore || 0) - Number(a.zScore || 0);
+        if (zDiff !== 0) return zDiff;
         return (b.hitProb != null ? b.hitProb : -1) - (a.hitProb != null ? a.hitProb : -1);
       });
 
@@ -1729,10 +1733,14 @@
         const pA = a.hitProb != null ? a.hitProb : -1;
         const pB = b.hitProb != null ? b.hitProb : -1;
         if (sortBy === 'edge') {
-          if (eB !== eA) return eB - eA;
           const stdA = (a.lineType || 'standard') === 'standard' ? 1 : 0;
           const stdB = (b.lineType || 'standard') === 'standard' ? 1 : 0;
           if (stdB !== stdA) return stdB - stdA;
+          const tDiff = slipPriorityTier(b) - slipPriorityTier(a);
+          if (tDiff !== 0) return tDiff;
+          if (eB !== eA) return eB - eA;
+          const zDiff = Number(b.zScore || 0) - Number(a.zScore || 0);
+          if (zDiff !== 0) return zDiff;
           return pB - pA;
         }
         if (sortBy === 'hitProb') return pB - pA;
