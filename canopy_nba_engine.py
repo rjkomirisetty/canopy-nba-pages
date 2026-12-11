@@ -2298,7 +2298,10 @@ def score_slate_with_prizepicks(
         has_mkt = bool(p.get("has_market_odds"))
         z_val = float(p.get("z_score") or 0.0)
         edge_v = float(p.get("edge_pct") or -999.0)
-        if has_mkt and z_val >= 0.40 and edge_v > 0:
+        book_line = p.get("book_line")
+        pp_line = p.get("pp_line")
+        disc = abs(float(book_line) - float(pp_line)) if (has_mkt and book_line is not None and pp_line is not None) else 0.0
+        if has_mkt and (z_val >= 0.40 or disc >= 0.5) and edge_v > 0:
             tier = 3
         elif has_mkt and edge_v > 0:
             tier = 2
