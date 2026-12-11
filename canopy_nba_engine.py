@@ -665,10 +665,13 @@ def fetch_team_standings_stats() -> Dict[str, Dict[str, float]]:
     if not raw_teams:
         return {}
     league_avg_pa = sum(v["avg_pa"] for v in raw_teams.values()) / len(raw_teams)
+    league_avg_total = sum(v["avg_pf"] + v["avg_pa"] for v in raw_teams.values()) / len(raw_teams)
     for abbr, v in raw_teams.items():
         # Damped defensive multiplier (0.93 to 1.07)
         ratio = v["avg_pa"] / max(90.0, league_avg_pa)
         v["def_mult"] = round(max(0.93, min(1.07, 1.0 + 0.65 * (ratio - 1.0))), 4)
+        v["avg_total"] = round(v["avg_pf"] + v["avg_pa"], 2)
+        v["league_avg_total"] = round(league_avg_total, 2)
     return raw_teams
 
 
@@ -1178,7 +1181,49 @@ def fetch_player_gamelog_live(athlete_id: str, team_standings: Optional[Dict[str
 # =============================================================================
 # 5. RIDGE ML MINUTES & STAT MODELS + WALK-FORWARD BENCHMARK + PAVA
 # =============================================================================
-def _build_minutes_features(history: List[Dict[str, Any]], is_home: float, is_b2b: float) -> Tuple[List[float], float]:
+def _compute_schedule_density(history: List[Dict[str, Any]], target_date_str: str, is_home: float) -> Tuple[float, float]:
+    """
+    Computes (is_3in4, road_trip_norm) strictly from prior games in `history`.
+    - is_3in4: 1.0 if >= 2 games were played in the 3 days before target_date_str.
+    - road_trip_norm: consecutive away games ending at this game (0.0 if home), capped at 6 and divided by 6.0.
+    """
+    is_3in4 = 0.0
+    if target_date_str and history:
+        try:
+            d_cur = datetime.strptime(target_date_str, "%Y-%m-%d")
+            recent_3d = 0
+            for g in reversed(history[-6:]):
+                gd = g.get("et_date", "")
+                if not gd:
+                    continue
+                diff = (d_cur - datetime.strptime(gd, "%Y-%m-%d")).days
+                if 0 < diff <= 3:
+                    recent_3d += 1
+                elif diff > 3:
+                    break
+            if recent_3d >= 2:
+                is_3in4 = 1.0
+        except Exception:
+            pass
+
+    road_trip_len = 0
+    if is_home < 0.5:
+        road_trip_len = 1
+        for g in reversed(history):
+            if float(g.get("is_home", 0.5)) < 0.5:
+                road_trip_len += 1
+            else:
+                break
+    road_trip_norm = min(6, road_trip_len) / 6.0
+    return is_3in4, road_trip_norm
+
+
+def _build_minutes_features(
+    history: List[Dict[str, Any]],
+    is_home: float,
+    is_b2b: float,
+    target_date_str: str = "",
+) -> Tuple[List[float], float]:
     mins = [g["min"] for g in history]
     n = len(mins)
     s_min = sum(mins) / n
@@ -1186,8 +1231,9 @@ def _build_minutes_features(history: List[Dict[str, Any]], is_home: float, is_b2
     l3_min = sum(mins[-3:]) / min(3, n)
     var = sum((m - s_min) ** 2 for m in mins) / max(1, n - 1)
     min_std = math.sqrt(var)
+    is_3in4, road_trip_norm = _compute_schedule_density(history, target_date_str, is_home)
     fallback = round(0.60 * s_min + 0.40 * l5_min, 2)
-    return [1.0, s_min, l5_min, l3_min, min_std, is_home, is_b2b], fallback
+    return [1.0, s_min, l5_min, l3_min, min_std, is_home, is_b2b, is_3in4, road_trip_norm], fallback
 
 
 def load_historical_boxscores(path: str = DEFAULT_HIST_BOXSCORES_PATH) -> List[Dict[str, Any]]:
@@ -1246,7 +1292,9 @@ def train_minutes_and_stat_models(
         for t in range(5, len(games)):
             history = games[:t]
             target = games[t]
-            feats, _ = _build_minutes_features(history, target.get("is_home", 0.5), target.get("is_b2b", 0.0))
+            feats, _ = _build_minutes_features(
+                history, target.get("is_home", 0.5), target.get("is_b2b", 0.0), target.get("et_date", "")
+            )
             min_X.append(feats)
             min_y.append(float(target["min"]))
 
@@ -1262,7 +1310,11 @@ def train_minutes_and_stat_models(
         for t in range(5, len(games)):
             history = games[:t]
             target = games[t]
-            m_feats, m_fb = _build_minutes_features(history, target.get("is_home", 0.5), target.get("is_b2b", 0.0))
+            is_h = target.get("is_home", 0.5)
+            is_b = target.get("is_b2b", 0.0)
+            t_date = target.get("et_date", "")
+            m_feats, m_fb = _build_minutes_features(history, is_h, is_b, t_date)
+            is_3in4, road_trip_norm = m_feats[7], m_feats[8]
             exp_min = max(8.0, min(42.0, predict_ridge(min_weights, m_feats, m_fb)))
             hist_min_sum = max(10.0, sum(g["min"] for g in history))
             l10_hist = history[-10:]
@@ -1285,8 +1337,10 @@ def train_minutes_and_stat_models(
                     exp_min * s_rate,
                     exp_min * l10_rate,
                     l5_mean,
-                    target.get("is_home", 0.5),
-                    target.get("is_b2b", 0.0),
+                    is_h,
+                    is_b,
+                    is_3in4,
+                    road_trip_norm,
                     (opp_mult - 1.0) * mean_val,
                     (opp_arch_mult - 1.0) * mean_val,
                 ]
@@ -1343,7 +1397,9 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             hist_min = sum(g["min"] for g in history) / len(history)
             l3_min = sum(g["min"] for g in history[-3:]) / 3.0
             simple_exp_min = round(0.65 * hist_min + 0.35 * l3_min, 1)
-            m_feats, m_fb = _build_minutes_features(history, target.get("is_home", 0.5), target.get("is_b2b", 0.0))
+            m_feats, m_fb = _build_minutes_features(
+                history, target.get("is_home", 0.5), target.get("is_b2b", 0.0), target.get("et_date", "")
+            )
             tpa_avg = sum(g["tpa"] for g in history) / len(history)
 
             obs_list.append({
@@ -1394,6 +1450,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
         history = o["history"]
         target = o["target"]
         exp_min = max(8.0, min(42.0, predict_ridge(min_w_tr, o["m_feats"], o["m_fb"])))
+        is_3in4, road_trip_norm = o["m_feats"][7], o["m_feats"][8]
         hist_min_sum = max(10.0, sum(g["min"] for g in history))
         l10_hist = history[-10:]
         l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
@@ -1411,6 +1468,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             stat_X_tr[s_name].append([
                 1.0, exp_min * s_rate, exp_min * l10_rate, l5_mean,
                 target.get("is_home", 0.5), target.get("is_b2b", 0.0),
+                is_3in4, road_trip_norm,
                 (opp_mult - 1.0) * mean_val, (opp_arch_mult - 1.0) * mean_val
             ])
             stat_y_tr[s_name].append(float(target[field]))
@@ -1423,6 +1481,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
         history = o["history"]
         target = o["target"]
         exp_min = max(8.0, min(42.0, predict_ridge(min_w_tr, o["m_feats"], o["m_fb"])))
+        is_3in4, road_trip_norm = o["m_feats"][7], o["m_feats"][8]
         hist_min_sum = max(10.0, sum(g["min"] for g in history))
         l10_hist = history[-10:]
         l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
@@ -1449,6 +1508,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             ml_feats = [
                 1.0, exp_min * s_rate, exp_min * l10_rate, l5_mean,
                 target.get("is_home", 0.5), target.get("is_b2b", 0.0),
+                is_3in4, road_trip_norm,
                 (opp_mult - 1.0) * mean_val, (opp_arch_mult - 1.0) * mean_val
             ]
             ml_proj = max(0.2, round(predict_ridge(stat_w_tr.get(stat_name), ml_feats, baseline_proj), 2))
@@ -2023,9 +2083,17 @@ def score_slate_with_prizepicks(
                     break
         except Exception:
             pass
-        ou_val = float(g.get("ou") or 224.5)
-        pace_mult = 1.0 + ((ou_val - 224.5) / 224.5) * 0.40
-        blowout_mult = 0.975 if sp_val >= 9.5 else 1.0
+        if g.get("ou") is not None:
+            ou_val = float(g["ou"])
+            pace_mult = 1.0 + ((ou_val - 224.5) / 224.5) * 0.40
+        elif team in team_standings and opp in team_standings:
+            t_tot = float(team_standings[team].get("avg_total") or 224.5)
+            o_tot = float(team_standings[opp].get("avg_total") or 224.5)
+            lg_tot = float(team_standings[opp].get("league_avg_total") or 224.5)
+            est_ou = 0.5 * (t_tot + o_tot)
+            pace_mult = max(0.94, min(1.06, 1.0 + ((est_ou - lg_tot) / max(180.0, lg_tot)) * 0.40))
+        else:
+            pace_mult = 1.0
         opp_def_mult = float((team_standings.get(opp) or {}).get("def_mult", 1.0))
 
         inj = injuries_map.get(p_key)
@@ -2120,14 +2188,14 @@ def score_slate_with_prizepicks(
             v_last_date = v_info.get("last_game_et_date", "") if v_info else ""
             v_season_min = float(v_info.get("season_min", 0.0)) if v_info else 0.0
 
-            if not v_info or not v_last_date or v_season_min < 10.0:
+            if not v_info or not v_last_date or v_season_min < 20.0:
                 freshness_w = 0.0
             else:
                 games_missed = sum(1 for d in t_dates if d > v_last_date)
-                if games_missed <= 2:
+                if games_missed <= 1:
                     freshness_w = 1.0
-                elif games_missed <= 5:
-                    freshness_w = 0.45
+                elif games_missed == 2:
+                    freshness_w = 0.40
                 else:
                     freshness_w = 0.0
 
@@ -2135,12 +2203,12 @@ def score_slate_with_prizepicks(
                 fresh_out_names.append(v["name"])
                 if p_info["season_min"] >= 16.0:
                     v_grp = pos_group(v.get("pos", "G/F"))
-                    base_bump = 1.1 if v_grp == p_grp else 0.45
+                    base_bump = 0.55 if v_grp == p_grp else 0.20
                     vacated_min_boost += base_bump * freshness_w
             else:
                 ongoing_out_names.append(v["name"])
 
-        vacated_min_boost = min(3.6, round(vacated_min_boost, 2))
+        vacated_min_boost = min(1.5, round(vacated_min_boost, 2))
 
         env_notes = []
         if fresh_out_names:
@@ -2151,17 +2219,33 @@ def score_slate_with_prizepicks(
             env_notes.append("B2B")
         if abs(opp_def_mult - 1.0) >= 0.015:
             env_notes.append(f"Opp Def {opp_def_mult:.2f}x")
+        all_games = p_info["all_games"]
+        m_feats, m_fb = _build_minutes_features(all_games, is_home, is_b2b, date_str)
+        is_3in4, road_trip_norm = m_feats[7], m_feats[8]
+        road_trip_len = int(round(road_trip_norm * 6))
+
+        season_min = float(p_info["season_min"])
+        if sp_val >= 7.5 and season_min >= 28.0:
+            blowout_mult = round(1.0 - min(0.05, 0.015 + 0.004 * (sp_val - 7.5)), 4)
+        elif sp_val >= 9.0 and season_min < 22.0:
+            blowout_mult = round(1.0 + min(0.05, 0.015 + 0.004 * (sp_val - 9.0)), 4)
+        else:
+            blowout_mult = 1.0
+
+        if is_3in4:
+            env_notes.append("3-in-4")
+        if road_trip_len >= 3:
+            env_notes.append(f"Road G{road_trip_len}")
+        if abs(blowout_mult - 1.0) >= 0.01:
+            env_notes.append(f"Blowout {blowout_mult:.2f}x")
         dynamic_inj_note = " • ".join(env_notes) if env_notes else "Full Rotation"
 
-        all_games = p_info["all_games"]
-        m_feats, m_fb = _build_minutes_features(all_games, is_home, is_b2b)
         base_ml_min = max(8.0, min(40.0, predict_ridge(min_weights, m_feats, m_fb)))
         exp_min = round(min(39.0, (base_ml_min + vacated_min_boost) * blowout_mult), 1)
 
         avg_key, l10_key, raw_field, cv = stat_meta
         season_avg = float(p_info[avg_key])
         l10_arr = p_info[l10_key]
-        season_min = float(p_info["season_min"])
 
         hist_min_sum = max(10.0, sum(gm["min"] for gm in all_games))
         l10_games = all_games[-10:]
@@ -2185,6 +2269,8 @@ def score_slate_with_prizepicks(
                 l5_avg,
                 is_home,
                 is_b2b,
+                is_3in4,
+                road_trip_norm,
                 (opp_def_mult - 1.0) * season_avg,
                 (opp_arch_mult - 1.0) * season_avg,
             ]
