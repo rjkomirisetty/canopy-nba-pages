@@ -417,12 +417,14 @@ def exact_student_t_cdf(x: float, mean: float, scale: float, df: float = 7.0) ->
 def negative_binomial_over_prob(line: float, mean: float, std_dev: float) -> float:
     if mean <= 0:
         return 0.01
-    k_max = int(math.floor(line))
+    k_over = int(math.floor(line))
+    k_under = int(math.ceil(line)) - 1
     var = max(mean * 1.12, std_dev * std_dev)
     r = (mean * mean) / (var - mean)
     p = r / (r + mean)
-    cdf = 0.0
-    for k in range(0, k_max + 1):
+    cdf_over = 0.0
+    cdf_under = 0.0
+    for k in range(0, k_over + 1):
         log_pmf = (
             math.lgamma(k + r)
             - math.lgamma(k + 1)
@@ -430,8 +432,13 @@ def negative_binomial_over_prob(line: float, mean: float, std_dev: float) -> flo
             + r * math.log(max(1e-9, p))
             + k * math.log(max(1e-9, 1.0 - p))
         )
-        cdf += math.exp(log_pmf)
-    return max(0.02, min(0.98, 1.0 - cdf))
+        pmf = math.exp(log_pmf)
+        cdf_over += pmf
+        if k <= k_under:
+            cdf_under += pmf
+    p_over = max(1e-6, 1.0 - cdf_over)
+    p_under = max(1e-6, cdf_under)
+    return max(0.02, min(0.98, p_over / (p_over + p_under)))
 
 
 def beta_binomial_over_prob(line: float, mean_made: float, est_attempts: float) -> float:
@@ -440,14 +447,21 @@ def beta_binomial_over_prob(line: float, mean_made: float, est_attempts: float) 
     kappa = 14.0
     alpha = p_hat * kappa
     beta = (1.0 - p_hat) * kappa
-    k_max = int(math.floor(line))
-    cdf = 0.0
-    for k in range(0, min(k_max + 1, n + 1)):
+    k_over = int(math.floor(line))
+    k_under = int(math.ceil(line)) - 1
+    cdf_over = 0.0
+    cdf_under = 0.0
+    for k in range(0, min(k_over + 1, n + 1)):
         log_comb = math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1)
         log_beta_num = math.lgamma(k + alpha) + math.lgamma(n - k + beta) - math.lgamma(n + alpha + beta)
         log_beta_den = math.lgamma(alpha) + math.lgamma(beta) - math.lgamma(alpha + beta)
-        cdf += math.exp(log_comb + log_beta_num - log_beta_den)
-    return max(0.02, min(0.98, 1.0 - cdf))
+        pmf = math.exp(log_comb + log_beta_num - log_beta_den)
+        cdf_over += pmf
+        if k <= k_under:
+            cdf_under += pmf
+    p_over = max(1e-6, 1.0 - cdf_over)
+    p_under = max(1e-6, cdf_under)
+    return max(0.02, min(0.98, p_over / (p_over + p_under)))
 
 
 def compute_stat_specific_over_prob(stat_type: str, line: float, projected: float, std_dev: float, tpm_att: float = 6.0) -> Tuple[float, str]:
@@ -2211,9 +2225,7 @@ def score_slate_with_prizepicks(
             damped_delta = 0.165 * math.tanh((raw_over - 0.50) / 0.165)
             cal_over = 0.50 + eff_lambda * damped_delta
 
-        if mkt["has_market_odds"] and mkt["discrepancy"]:
-            disc_shift = max(-0.075, min(0.075, (float(mkt["discrepancy"]) / max(1.0, std_dev)) * 0.14))
-            cal_over = max(0.05, min(0.95, cal_over + disc_shift))
+        # Note: mkt['devig_over'] already evaluates consensus_mean at pp_line, so no extra disc_shift is added.
 
         cal_over = round(cal_over, 4)
         cal_under = round(1.0 - cal_over, 4)
