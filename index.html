@@ -2009,6 +2009,7 @@
       const z = Number(p.zScore || 0);
       const disc = (hasMkt && p.bookLine != null && p.ppLine != null) ? Math.abs(p.bookLine - p.ppLine) : 0;
       const edge = Number(p.edge ?? -999);
+      if ((p.statType === '3-PT Made' || p.statType === 'Pts+Asts') && !(hasMkt && edge >= 2.5)) return 0;
       if (hasMkt && (z >= 0.40 || disc >= 0.5) && edge > 0) return 3;
       if (hasMkt && edge > 0) return 2;
       if (z >= 0.40 && edge > 0) return 1;

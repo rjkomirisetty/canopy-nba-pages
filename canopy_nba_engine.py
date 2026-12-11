@@ -1685,8 +1685,8 @@ def update_predictions_ledger(
         def _fetch_missing(kv: Tuple[str, str]) -> Tuple[str, Optional[Dict[str, Any]]]:
             return kv[0], fetch_player_gamelog_live(kv[1])
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-            for pk, gl in ex.map(_fetch_missing, list(missing_athlete_ids.items())[:40]):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
+            for pk, gl in ex.map(_fetch_missing, list(missing_athlete_ids.items())[:250]):
                 if gl:
                     extra_logs[pk] = gl
 
@@ -2216,11 +2216,12 @@ def score_slate_with_prizepicks(
         else:
             raw_over = 0.65 * dist_over + 0.35 * emp_over
         stat_mult = float(tuned_stat_mults.get(stat_name, 1.0))
-        eff_lambda = round(lambda_star * 0.85 * stat_mult, 3)
+        stat_prior_mult = 0.70 if stat_name == "3-PT Made" else (0.80 if stat_name == "Pts+Asts" else 1.0)
+        eff_lambda = round(lambda_star * 0.85 * stat_mult * stat_prior_mult, 3)
 
         if cal_method == "isotonic_pava" and iso_knots:
             iso_p = apply_isotonic_knots(raw_over, iso_knots)
-            cal_over = 0.50 + 0.85 * (iso_p - 0.50)
+            cal_over = 0.50 + 0.85 * stat_prior_mult * (iso_p - 0.50)
         else:
             damped_delta = 0.165 * math.tanh((raw_over - 0.50) / 0.165)
             cal_over = 0.50 + eff_lambda * damped_delta
@@ -2310,10 +2311,13 @@ def score_slate_with_prizepicks(
         has_mkt = bool(p.get("has_market_odds"))
         z_val = float(p.get("z_score") or 0.0)
         edge_v = float(p.get("edge_pct") or -999.0)
+        st = p.get("stat_type", "")
         book_line = p.get("book_line")
         pp_line = p.get("pp_line")
         disc = abs(float(book_line) - float(pp_line)) if (has_mkt and book_line is not None and pp_line is not None) else 0.0
-        if has_mkt and (z_val >= 0.40 or disc >= 0.5) and edge_v > 0:
+        if st in ("3-PT Made", "Pts+Asts") and not (has_mkt and edge_v >= 2.5):
+            tier = 0
+        elif has_mkt and (z_val >= 0.40 or disc >= 0.5) and edge_v > 0:
             tier = 3
         elif has_mkt and edge_v > 0:
             tier = 2
