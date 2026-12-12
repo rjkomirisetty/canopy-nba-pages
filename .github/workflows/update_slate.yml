@@ -30,7 +30,11 @@ jobs:
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
-          python3 canopy_nba_engine.py --include-tomorrow --output live_slate.json
+          FORCE_FLAG=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            FORCE_FLAG="--force-odds"
+          fi
+          python3 canopy_nba_engine.py --include-tomorrow $FORCE_FLAG --output live_slate.json
 
       - name: Commit and push updated live_slate.json, ledger, and odds cache if changed
         run: |

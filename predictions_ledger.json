@@ -1,12 +1,12 @@
 {
-  "updated_at_utc": "2026-12-12T00:56:15Z",
-  "total_logged": 1667,
-  "graded_count": 1242,
-  "hits": 628,
-  "misses": 614,
-  "hit_rate": 50.56,
-  "brier_score": 0.2508,
-  "flat_roi_pct": -3.47,
+  "updated_at_utc": "2026-12-12T07:19:52Z",
+  "total_logged": 1500,
+  "graded_count": 1080,
+  "hits": 553,
+  "misses": 527,
+  "hit_rate": 51.2,
+  "brier_score": 0.2505,
+  "flat_roi_pct": -2.25,
   "entries": [
     {
       "key": "2026-12-12::dominick barlow::points",

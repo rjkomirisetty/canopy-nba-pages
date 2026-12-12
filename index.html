@@ -941,9 +941,12 @@
       if (!payload || !Array.isArray(payload.data)) return [];
 
       const playersById = {};
+      const statTypesById = {};
       (payload.included || []).forEach(inc => {
         if (inc && inc.type === 'new_player' && inc.id) {
           playersById[inc.id] = inc.attributes || {};
+        } else if (inc && inc.type === 'stat_type' && inc.id) {
+          statTypesById[inc.id] = inc.attributes || {};
         }
       });
 
@@ -958,7 +961,8 @@
         if (!proj || !proj.attributes) return;
         const attrs = proj.attributes;
         if (attrs.is_promo || attrs.flash_sale_line_score != null) return;
-        const rawStat = attrs.stat_type || '';
+        const relStatId = proj.relationships && proj.relationships.stat_type && proj.relationships.stat_type.data && proj.relationships.stat_type.data.id;
+        const rawStat = attrs.stat_type || (statTypesById[relStatId] && statTypesById[relStatId].name) || '';
         const normStat = ppStatMap[String(rawStat || '').toLowerCase().trim()];
         if (!normStat) return;
 
@@ -996,8 +1000,9 @@
           : normalizeTeamAbbr(attrs.description || 'OPP');
         const matchupStr = matchedGame ? matchedGame.matchup : `${pTeam} vs ${oppAbbr}`;
 
+        const altSuffix = (oddsType === 'goblin' || oddsType === 'demon') ? `_${lineScore}` : '';
         livePpItems.push({
-          id: `pp_live_${proj.id || (pName.replace(/\s+/g, '_').toLowerCase() + '_' + normStat.toLowerCase() + '_' + oddsType)}`,
+          id: `pp_live_${proj.id || (pName.replace(/\s+/g, '_').toLowerCase() + '_' + normStat.toLowerCase() + '_' + oddsType + altSuffix)}`,
           name: pName,
           pos: pPos,
           team: pTeam || 'NBA',
@@ -1021,6 +1026,7 @@
     }
 
     async function fetchSlateForDate(dateStr, opts = {}) {
+      appState.livePpStandardMap = {};
       const yyyymmdd = dateStr.replace(/-/g, '').trim();
       const statusBadge = document.getElementById('liveStatusBadge');
       statusBadge.textContent = `⟳ Scraping 5 Sources for ${dateStr}...`;
@@ -1393,6 +1399,7 @@
             ppLine: sp.pp_line,
             gamelogAvailable: hasGamelog,
             hasMarketOdds: Boolean(sp.has_market_odds),
+            derivedCombo: Boolean(sp.derived_combo),
             bookLine: sp.has_market_odds ? sp.book_line : null,
             overOdds: sp.has_market_odds ? sp.over_odds : null,
             underOdds: sp.has_market_odds ? sp.under_odds : null,
@@ -1429,7 +1436,10 @@
         if (liveBrowserPp && liveBrowserPp.length > 0) {
           const livePpMapByKey = {};
           liveBrowserPp.forEach(item => {
-            const k = `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${(item.lineType || 'standard').toLowerCase()}`;
+            const lt = (item.lineType || 'standard').toLowerCase();
+            const k = (lt === 'goblin' || lt === 'demon')
+              ? `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${lt}::${item.ppLine}`
+              : `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${lt}`;
             livePpMapByKey[k] = item;
           });
           appState.livePpStandardMap = livePpMapByKey;
@@ -1449,7 +1459,9 @@
       // Update any engine prop's ppLine with fresher live browser PrizePicks line if available
       (engineProps || []).forEach(item => {
         const ltKey = String(item.lineType || 'standard').toLowerCase();
-        const ppLiveKey = `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${ltKey}`;
+        const ppLiveKey = (ltKey === 'goblin' || ltKey === 'demon')
+          ? `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${ltKey}::${item.ppLine}`
+          : `${normalizePlayerKey(item.name)}::${item.statType.toLowerCase()}::${ltKey}`;
         const livePpMatch = appState.livePpStandardMap && appState.livePpStandardMap[ppLiveKey];
         if (livePpMatch && livePpMatch.ppLine != null) {
           if (livePpMatch.ppLine !== item.ppLine) item._userEdited = true;
@@ -1475,7 +1487,9 @@
 
       [...userCustom, ...(engineProps || []), ...unmatchedLivePp].forEach(item => {
         const ltKey = String(item.lineType || 'standard').toLowerCase();
-        const key = `${normalizePlayerKey(item.name)}_${item.statType.toLowerCase()}_${ltKey}`;
+        const key = (ltKey === 'goblin' || ltKey === 'demon')
+          ? `${normalizePlayerKey(item.name)}_${item.statType.toLowerCase()}_${ltKey}_${item.ppLine}`
+          : `${normalizePlayerKey(item.name)}_${item.statType.toLowerCase()}_${ltKey}`;
         if (!seenKeys.has(key)) {
           seenKeys.add(key);
 
@@ -1955,8 +1969,8 @@
                 <div class="text-center shrink-0">
                   <div class="text-[9px] uppercase tracking-wider text-stone-400 whitespace-nowrap">Book Line ${p.hasMarketOdds && p.bookLine != null && p.bookLine !== p.ppLine ? `<span class="text-emerald-400 font-bold">(Δ ${p.bookLine - p.ppLine > 0 ? '+' : ''}${(p.bookLine - p.ppLine).toFixed(1)})</span>` : ''}</div>
                   ${p.hasMarketOdds && p.bookLine != null
-                    ? `<div class="font-mono text-xs ${p.bookLine !== p.ppLine ? 'text-emerald-300 font-bold' : 'text-stone-300'} whitespace-nowrap">${p.bookLine} <span class="text-[10px] text-stone-400">(${p.recommendedSide === 'MORE' ? (p.overOdds > 0 ? '+' + p.overOdds : p.overOdds) + ' O' : (p.underOdds > 0 ? '+' + p.underOdds : p.underOdds) + ' U'})</span></div>`
-                    : `<div class="font-mono text-[11px] text-stone-500 whitespace-nowrap">No Market Odds</div>`}
+                    ? `<div class="font-mono text-xs ${p.bookLine !== p.ppLine ? 'text-emerald-300 font-bold' : 'text-stone-300'} whitespace-nowrap">${p.bookLine} <span class="text-[10px] text-stone-400">${p.derivedCombo ? '(Sum)' : `(${p.recommendedSide === 'MORE' ? (p.overOdds > 0 ? '+' + p.overOdds : p.overOdds) + ' O' : (p.underOdds > 0 ? '+' + p.underOdds : p.underOdds) + ' U'})`}</span></div>`
+                    : `<div class="font-mono text-[11px] text-stone-500 whitespace-nowrap">${['Pts+Rebs+Asts', 'Pts+Rebs', 'Pts+Asts', 'Rebs+Asts'].includes(p.statType) ? 'Combo (No Book Line)' : 'No Market Odds'}</div>`}
                 </div>
               </div>
 

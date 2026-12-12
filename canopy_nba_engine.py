@@ -476,6 +476,58 @@ def compute_stat_specific_over_prob(stat_type: str, line: float, projected: floa
         return over_p, "Joint Covariance"
 
 
+COMBO_COMPONENT_MAP: Dict[str, Tuple[str, ...]] = {
+    "Pts+Rebs+Asts": ("Points", "Rebounds", "Assists"),
+    "Pts+Rebs": ("Points", "Rebounds"),
+    "Pts+Asts": ("Points", "Assists"),
+    "Rebs+Asts": ("Rebounds", "Assists"),
+}
+
+
+def derive_combo_books_from_singles(
+    books_by_prop: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]]
+) -> set:
+    """
+    For combo stats (Pts+Rebs+Asts, Pts+Rebs, Pts+Asts, Rebs+Asts) not directly
+    fetched from The Odds API, sums the player's component single-stat book lines
+    (Points, Rebounds, Assists) when all required components are present.
+    Returns the set of (player_key, combo_stat) keys that were derived.
+    """
+    derived_keys = set()
+    players_with_books = {p_key for (p_key, _) in books_by_prop.keys()}
+    for p_key in players_with_books:
+        for combo_stat, components in COMBO_COMPONENT_MAP.items():
+            if (p_key, combo_stat) in books_by_prop:
+                continue
+            comp_books = [books_by_prop.get((p_key, c)) for c in components]
+            if not all(comp_books):
+                continue
+            common_bk = set.intersection(*(set(cb.keys()) for cb in comp_books))
+            combo_quotes: Dict[str, Dict[str, Any]] = {}
+            if common_bk:
+                for bk in sorted(common_bk):
+                    total_line = sum(float(cb[bk]["line"]) for cb in comp_books)
+                    combo_quotes[bk] = {
+                        "line": round(total_line * 2.0) / 2.0,
+                        "over": -110,
+                        "under": -110,
+                    }
+            else:
+                comp_means = [
+                    sum(float(q["line"]) for q in cb.values()) / len(cb)
+                    for cb in comp_books
+                ]
+                combo_quotes["derived_consensus"] = {
+                    "line": round(sum(comp_means) * 2.0) / 2.0,
+                    "over": -110,
+                    "under": -110,
+                }
+            if combo_quotes:
+                books_by_prop[(p_key, combo_stat)] = combo_quotes
+                derived_keys.add((p_key, combo_stat))
+    return derived_keys
+
+
 def compute_verified_market(books: Optional[Dict[str, Dict[str, Any]]], pp_line: float, std_dev: float) -> Dict[str, Any]:
     if not books:
         return {
@@ -736,11 +788,12 @@ def fetch_the_odds_api_props(
     games: List[Dict[str, Any]],
     cache_path: str = DEFAULT_ODDS_CACHE_PATH,
     status_out: Optional[Dict[str, Any]] = None,
+    force_odds: bool = False,
 ) -> Dict[Tuple[str, str], Dict[str, Dict[str, Any]]]:
     """
     Fetches real US sportsbook player prop lines & odds from The Odds API v4
     with per-game incremental caching and monthly quota protection:
-    - Only fetches for today's ET slate after 10:00 AM ET (when books have posted).
+    - Only fetches for today's ET slate after 7:00 AM ET (or anytime if force_odds=True).
     - Tracks `fetched_games` individually so early-day partial slates or newly
       posted games backfill automatically (45-min retry cooldown per empty game)
       instead of locking the entire day for 12 hours.
@@ -775,9 +828,10 @@ def fetch_the_odds_api_props(
     fetched_games_set = set(fetched_games)
     attempted_games_ts: Dict[str, float] = dict(cached_date.get("attempted_games_ts") or {}) if isinstance(cached_date, dict) else {}
 
-    # Do not spend credits on tomorrow's slate or before 10:00 AM ET when books haven't posted
-    if date_str != today_et or now_et.hour < 10:
-        _set_status("deferred", "not_today_or_before_10am_et", cached_props=len(books_by_prop))
+    # Do not spend credits on tomorrow's slate, or before 7:00 AM ET unless force_odds is set
+    if date_str != today_et or (not force_odds and now_et.hour < 7):
+        reason = "not_today_et" if date_str != today_et else "before_7am_et"
+        _set_status("deferred", reason, cached_props=len(books_by_prop))
         return books_by_prop
 
     pregame_games = [g for g in games if g.get("is_pregame")]
@@ -2082,6 +2136,7 @@ def score_slate_with_prizepicks(
     espn_ctx: Dict[str, Any],
     pp_projections: List[Dict[str, Any]],
     pp_status: Dict[str, Any],
+    force_odds: bool = False,
 ) -> Dict[str, Any]:
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     breakeven = 0.5425
@@ -2143,7 +2198,8 @@ def score_slate_with_prizepicks(
         if (p.get("et_date") == date_str) or (not p.get("et_date") and p.get("team") in game_by_team)
     ]
     odds_api_status: Dict[str, Any] = {"state": "skipped", "reason": "no_prizepicks_props"}
-    books_by_prop = fetch_the_odds_api_props(date_str, games, status_out=odds_api_status) if date_pp else {}
+    books_by_prop = fetch_the_odds_api_props(date_str, games, status_out=odds_api_status, force_odds=force_odds) if date_pp else {}
+    derived_combo_keys = derive_combo_books_from_singles(books_by_prop) if books_by_prop else set()
 
     props: List[Dict[str, Any]] = []
     for pp in date_pp:
@@ -2188,9 +2244,11 @@ def score_slate_with_prizepicks(
         p_info = logs_by_player_key.get(p_key)
         stat_meta = stat_lookup_fields.get(stat_name)
 
+        prop_id = f"{p_key.replace(' ', '_')}_{stat_name.lower()}_{line_type}" + (f"_{pp_line}" if line_type in ("goblin", "demon") else "")
+
         if not p_info or not stat_meta:
             props.append({
-                "id": f"{p_key.replace(' ', '_')}_{stat_name.lower()}_{line_type}",
+                "id": prop_id,
                 "player_id": None,
                 "name": p_name,
                 "pos": pp.get("pos", "G/F"),
@@ -2413,7 +2471,7 @@ def score_slate_with_prizepicks(
         z_score = round(abs(proj_val - pp_line) / max(0.5, std_dev), 3)
 
         props.append({
-            "id": f"{p_key.replace(' ', '_')}_{stat_name.lower()}_{line_type}",
+            "id": prop_id,
             "player_id": p_info["athlete_id"],
             "name": p_name,
             "pos": p_info["pos"],
@@ -2429,6 +2487,7 @@ def score_slate_with_prizepicks(
             "line_available": True,
             "gamelog_available": True,
             "has_market_odds": mkt["has_market_odds"],
+            "derived_combo": (p_key, stat_name) in derived_combo_keys,
             "book_line": mkt["consensus_line"],
             "line_discrepancy": mkt["discrepancy"],
             "books": books,
@@ -2557,18 +2616,18 @@ def score_slate_with_prizepicks(
     }
 
 
-def generate_props_for_slate(date_str: str, include_alt_lines: bool = True) -> Dict[str, Any]:
+def generate_props_for_slate(date_str: str, include_alt_lines: bool = True, force_odds: bool = False) -> Dict[str, Any]:
     espn_ctx = fetch_espn_context(date_str)
     pp_projections, pp_status = fetch_prizepicks_nba_live(include_alt_lines=include_alt_lines)
-    return score_slate_with_prizepicks(date_str, espn_ctx, pp_projections, pp_status)
+    return score_slate_with_prizepicks(date_str, espn_ctx, pp_projections, pp_status, force_odds=force_odds)
 
 
-def generate_multi_day_slate(dates: List[str], include_alt_lines: bool = True) -> Dict[str, Any]:
+def generate_multi_day_slate(dates: List[str], include_alt_lines: bool = True, force_odds: bool = False) -> Dict[str, Any]:
     pp_projections, pp_status = fetch_prizepicks_nba_live(include_alt_lines=include_alt_lines)
     slates_by_date: Dict[str, Any] = {}
     for d in dates:
         espn_ctx = fetch_espn_context(d)
-        slates_by_date[d] = score_slate_with_prizepicks(d, espn_ctx, pp_projections, pp_status)
+        slates_by_date[d] = score_slate_with_prizepicks(d, espn_ctx, pp_projections, pp_status, force_odds=force_odds)
 
     primary = dict(slates_by_date[dates[0]])
     primary["slates_by_date"] = slates_by_date
@@ -2581,6 +2640,7 @@ if __name__ == "__main__":
     parser.add_argument("--date", default=None, help="Target NBA slate date YYYY-MM-DD (defaults to today in America/New_York)")
     parser.add_argument("--include-tomorrow", action="store_true", help="Also include tomorrow ET in slates_by_date")
     parser.add_argument("--standard-only", action="store_true", help="Exclude goblin/demon alt lines")
+    parser.add_argument("--force-odds", action="store_true", help="Bypass the morning ET hour gate when fetching today's odds")
     parser.add_argument("--output", default=None, help="Optional file path to write JSON output")
     parser.add_argument("--backtest", action="store_true", help="Print walk-forward backtest summary only")
     args = parser.parse_args()
@@ -2591,9 +2651,9 @@ if __name__ == "__main__":
     if args.include_tomorrow:
         tomorrow_date = get_et_date_str(1)
         dates = [target_date] if target_date == tomorrow_date else [target_date, tomorrow_date]
-        slate = generate_multi_day_slate(dates, include_alt_lines=include_alts)
+        slate = generate_multi_day_slate(dates, include_alt_lines=include_alts, force_odds=args.force_odds)
     else:
-        slate = generate_props_for_slate(target_date, include_alt_lines=include_alts)
+        slate = generate_props_for_slate(target_date, include_alt_lines=include_alts, force_odds=args.force_odds)
 
     if args.backtest:
         print(json.dumps(slate.get("backtest_report", {}), indent=2))
