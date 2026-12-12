@@ -28,13 +28,17 @@ Empirical Calibration & Pre-Tip Closing-Line Ledger
 
 import argparse
 import concurrent.futures
+import email.utils
 import gzip
 import json
 import math
 import os
 import random
+import threading
+import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -47,7 +51,7 @@ DEFAULT_LEDGER_PATH = os.path.join(BASE_DIR, "predictions_ledger.json")
 DEFAULT_ODDS_CACHE_PATH = os.path.join(BASE_DIR, "odds_cache.json")
 DEFAULT_MODEL_PARAMS_PATH = os.path.join(BASE_DIR, "model_params.json")
 DEFAULT_HIST_BOXSCORES_PATH = os.path.join(BASE_DIR, "historical_boxscores.json.gz")
-ODDS_CACHE_TTL_SECONDS = 43200  # 12-hour cache once populated (1 fetch/game-day) to protect 500/mo tier
+ODDS_CACHE_TTL_SECONDS = 14400  # 4-hour cache on healthy quota (8h when <150 credits) to capture line movement
 
 CANONICAL_TEAM_MAP = {
     "GSW": "GS", "NOP": "NO", "NYK": "NY", "SAS": "SA",
@@ -186,48 +190,164 @@ def compute_defense_vs_archetype_table(player_logs: List[Dict[str, Any]]) -> Dic
     return table
 
 
-def http_get_json(url: str, timeout: float = 8.0, extra_headers: Optional[Dict[str, str]] = None) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        ),
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "en-US,en;q=0.9",
-    }
-    if extra_headers:
-        headers.update(extra_headers)
-    req = urllib.request.Request(url, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            if resp.status == 200:
-                return json.loads(resp.read().decode("utf-8")), None
-            return None, f"HTTP {resp.status}"
-    except urllib.error.HTTPError as e:
-        return None, f"HTTP {e.code}: {e.reason}"
-    except Exception as e:
-        return None, str(e)
+_USER_AGENTS = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+)
+
+_HOST_MIN_INTERVAL = {
+    "partner-api.prizepicks.com": 0.50,
+    "api.prizepicks.com": 0.50,
+    "api.the-odds-api.com": 0.35,
+    "site.api.espn.com": 0.10,
+    "site.web.api.espn.com": 0.10,
+}
 
 
-def http_get_json_with_headers(url: str, timeout: float = 8.0) -> Tuple[Optional[Any], Dict[str, str], Optional[str]]:
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        ),
-        "Accept": "application/json, text/plain, */*",
-    }
-    req = urllib.request.Request(url, headers=headers)
+class _DomainRateLimiter:
+    """Thread-safe per-host rate pacer and circuit breaker."""
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._next_allowed: Dict[str, float] = {}
+        self._consec_blocks: Dict[str, int] = {}
+
+    def wait_for_slot(self, host: str) -> Optional[str]:
+        with self._lock:
+            now = time.monotonic()
+            next_t = self._next_allowed.get(host, 0.0)
+            if self._consec_blocks.get(host, 0) >= 6 and next_t > now:
+                return f"circuit_open:{host}"
+            delay = max(0.0, next_t - now)
+            interval = _HOST_MIN_INTERVAL.get(host, 0.15)
+            self._next_allowed[host] = max(now, next_t) + interval
+        if delay > 0.0:
+            time.sleep(min(delay, 10.0))
+        return None
+
+    def record_success(self, host: str) -> None:
+        with self._lock:
+            self._consec_blocks[host] = 0
+
+    def record_block(self, host: str, cooldown_sec: float = 0.0) -> None:
+        with self._lock:
+            cnt = self._consec_blocks.get(host, 0) + 1
+            self._consec_blocks[host] = cnt
+            if cooldown_sec > 0.0:
+                self._next_allowed[host] = max(
+                    self._next_allowed.get(host, 0.0),
+                    time.monotonic() + min(cooldown_sec, 20.0),
+                )
+
+
+_RATE_LIMITER = _DomainRateLimiter()
+
+
+def _parse_retry_after(header_val: Optional[str]) -> Optional[float]:
+    if not header_val:
+        return None
+    val = str(header_val).strip()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-            if resp.status == 200:
-                return json.loads(resp.read().decode("utf-8")), resp_headers, None
-            return None, resp_headers, f"HTTP {resp.status}"
-    except urllib.error.HTTPError as e:
-        return None, {}, f"HTTP {e.code}: {e.reason}"
-    except Exception as e:
-        return None, {}, str(e)
+        return max(0.0, float(val))
+    except ValueError:
+        pass
+    try:
+        dt = email.utils.parsedate_to_datetime(val)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return max(0.0, (dt - datetime.now(timezone.utc)).total_seconds())
+    except Exception:
+        return None
+
+
+def http_get_json_with_headers(
+    url: str,
+    timeout: float = 8.0,
+    extra_headers: Optional[Dict[str, str]] = None,
+    max_retries: int = 3,
+) -> Tuple[Optional[Any], Dict[str, str], Optional[str]]:
+    """
+    Resilient HTTP GET JSON client with per-host pacing, Retry-After support,
+    gzip decompression, User-Agent rotation, and exponential backoff with jitter.
+    """
+    host = urllib.parse.urlparse(url).netloc.lower()
+    last_err = "Unknown error"
+    last_headers: Dict[str, str] = {}
+
+    for attempt in range(max_retries + 1):
+        cb_err = _RATE_LIMITER.wait_for_slot(host)
+        if cb_err:
+            return None, last_headers, cb_err
+
+        headers = {
+            "User-Agent": _USER_AGENTS[attempt % len(_USER_AGENTS)],
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Accept-Encoding": "gzip, deflate",
+        }
+        if extra_headers:
+            headers.update(extra_headers)
+
+        req = urllib.request.Request(url, headers=headers)
+        retryable = False
+        retry_wait = 0.0
+
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                last_headers = {k.lower(): v for k, v in resp.headers.items()}
+                raw_bytes = resp.read()
+                if last_headers.get("content-encoding", "").lower() == "gzip" or raw_bytes[:2] == b"\x1f\x8b":
+                    raw_bytes = gzip.decompress(raw_bytes)
+                text = raw_bytes.decode("utf-8", errors="replace")
+                if resp.status == 200:
+                    if text.lstrip().startswith("<"):
+                        last_err = "Soft-block HTML response instead of JSON"
+                        retryable = True
+                    else:
+                        parsed = json.loads(text)
+                        _RATE_LIMITER.record_success(host)
+                        return parsed, last_headers, None
+                else:
+                    last_err = f"HTTP {resp.status}"
+                    retryable = resp.status in (429, 500, 502, 503, 504)
+        except urllib.error.HTTPError as e:
+            last_headers = {k.lower(): v for k, v in (e.headers.items() if e.headers else [])}
+            last_err = f"HTTP {e.code}: {e.reason}"
+            if e.code in (429, 500, 502, 503, 504):
+                retryable = True
+                ra = _parse_retry_after(last_headers.get("retry-after"))
+                if ra is not None:
+                    retry_wait = min(20.0, ra)
+                if e.code == 429:
+                    _RATE_LIMITER.record_block(host, cooldown_sec=retry_wait or 2.0)
+            elif e.code == 403:
+                _RATE_LIMITER.record_block(host, cooldown_sec=3.0)
+                retryable = attempt < 1
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            last_err = f"Invalid JSON: {e}"
+            retryable = True
+        except Exception as e:
+            last_err = str(e)
+            retryable = True
+
+        if not retryable or attempt >= max_retries:
+            break
+        if retry_wait <= 0.0:
+            base = min(12.0, 0.8 * (2 ** attempt))
+            retry_wait = base * random.uniform(0.55, 1.0)
+        time.sleep(retry_wait)
+
+    return None, last_headers, last_err
+
+
+def http_get_json(
+    url: str,
+    timeout: float = 8.0,
+    extra_headers: Optional[Dict[str, str]] = None,
+    max_retries: int = 3,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    data, _, err = http_get_json_with_headers(url, timeout=timeout, extra_headers=extra_headers, max_retries=max_retries)
+    return data, err
 
 
 # =============================================================================
@@ -842,13 +962,17 @@ def fetch_the_odds_api_props(
         _set_status("cached", "no_pregame_games", cached_props=len(books_by_prop))
         return books_by_prop
 
+    quota_info = cache_data.get("_quota") if isinstance(cache_data.get("_quota"), dict) else {}
+    est_remaining = int(quota_info.get("remaining", 346))
+    effective_ttl = ODDS_CACHE_TTL_SECONDS if est_remaining >= 150 else 28800
+
     missing_games = [g for g in pregame_games if g.get("matchup") not in fetched_games_set]
     if not missing_games and isinstance(cached_date, dict) and len(cached_books_raw) > 0:
         age_sec = now_ts - float(cached_date.get("fetched_ts", 0))
-        if age_sec < ODDS_CACHE_TTL_SECONDS:
+        if age_sec < effective_ttl:
             _set_status("cached_full", "all_pregame_games_cached", cached_props=len(books_by_prop), fetched_games=fetched_games)
             return books_by_prop
-        # 12h TTL expired; refresh all pregame games
+        # Cache TTL expired; refresh all pregame games for latest line movement
         missing_games = list(pregame_games)
 
     due_games = [
@@ -949,19 +1073,19 @@ def fetch_the_odds_api_props(
             break
         odds_url = f"{base_url}/events/{ev_id}/odds?apiKey={api_key}&regions=us&markets={markets_param}&oddsFormat=american"
         ev_odds, od_headers, _ = http_get_json_with_headers(odds_url, timeout=10.0)
-        attempted_games_ts[matchup] = now_ts
         if od_headers.get("x-requests-last") is not None:
             last_cost = int(float(od_headers["x-requests-last"]))
             spent_today += last_cost
-        else:
+        elif isinstance(ev_odds, dict):
             spent_today += cost_per_game
         if od_headers.get("x-requests-remaining") is not None:
             remaining = int(float(od_headers["x-requests-remaining"]))
-        else:
+        elif isinstance(ev_odds, dict):
             remaining = max(0, remaining - cost_per_game)
 
         if not isinstance(ev_odds, dict):
             continue
+        attempted_games_ts[matchup] = now_ts
         game_props_added = 0
         for bm in ev_odds.get("bookmakers", []):
             bm_title = str(bm.get("title") or bm.get("key") or "Sportsbook")
@@ -1162,7 +1286,7 @@ def fetch_live_injuries_and_rosters(teams: List[str]) -> Tuple[Dict[str, List[Di
             out_list.append({"athlete_id": a_id, "name": a_name, "pos": pos, "team": t_code})
         return t_code, out_list
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         for t_code, r_list in ex.map(_fetch_one_roster, teams):
             if r_list:
                 any_live = True
@@ -1888,7 +2012,7 @@ def update_predictions_ledger(
         def _fetch_missing(kv: Tuple[str, str]) -> Tuple[str, Optional[Dict[str, Any]]]:
             return kv[0], fetch_player_gamelog_live(kv[1])
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
             for pk, gl in ex.map(_fetch_missing, list(missing_athlete_ids.items())[:250]):
                 if gl:
                     extra_logs[pk] = gl
@@ -2151,7 +2275,7 @@ def fetch_espn_context(date_str: str) -> Dict[str, Any]:
         return gl
 
     if all_candidates:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
             for res in ex.map(_fetch_cand_log, all_candidates):
                 if res:
                     live_player_logs.append(res)
@@ -2758,15 +2882,21 @@ if __name__ == "__main__":
         print(json.dumps(slate.get("backtest_report", {}), indent=2))
     elif args.output:
         skip_write = False
-        if not slate.get("prizepicks_status", {}).get("available") and os.path.isfile(args.output):
+        new_total = slate.get("props_count", 0) + sum(
+            v.get("props_count", 0) for v in (slate.get("slates_by_date") or {}).values()
+        )
+        if (not slate.get("prizepicks_status", {}).get("available") or new_total == 0) and os.path.isfile(args.output):
             try:
                 prev = json.loads(open(args.output, "r", encoding="utf-8").read())
                 prev_total = prev.get("props_count", 0) + sum(
                     v.get("props_count", 0) for v in (prev.get("slates_by_date") or {}).values()
                 )
-                if prev_total > 0 and prev.get("date") == target_date:
+                prev_dates = set((prev.get("slates_by_date") or {}).keys())
+                if prev.get("date"):
+                    prev_dates.add(prev["date"])
+                if prev_total > 0 and target_date in prev_dates:
                     print(
-                        f"[Canopy V2.6-ML] PrizePicks unavailable ({slate.get('prizepicks_status', {}).get('error')}); "
+                        f"[Canopy V2.6-ML] PrizePicks unavailable or empty ({slate.get('prizepicks_status', {}).get('error')}); "
                         f"preserving existing {args.output} ({prev_total} props)."
                     )
                     skip_write = True

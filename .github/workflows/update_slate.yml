@@ -12,13 +12,18 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
-  group: "update-slate"
+  group: "pages"
   cancel-in-progress: true
 
 jobs:
   update-slate:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -56,3 +61,25 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
+
+      - name: Stage static site files
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          [ -f live_slate.json ] && cp live_slate.json _site/
+          [ -f predictions_ledger.json ] && cp predictions_ledger.json _site/
+          [ -f model_params.json ] && cp model_params.json _site/
+          [ -f odds_cache.json ] && cp odds_cache.json _site/
+          ls -lh _site
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
