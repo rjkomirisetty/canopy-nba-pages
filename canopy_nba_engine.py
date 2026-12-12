@@ -1836,6 +1836,8 @@ def update_predictions_ledger(
     props: List[Dict[str, Any]],
     logs_by_player_key: Dict[str, Dict[str, Any]],
     ledger_path: str = DEFAULT_LEDGER_PATH,
+    top_5_keys: Optional[set] = None,
+    slip_tiers: Optional[Dict[str, int]] = None,
 ) -> Dict[str, Any]:
     """
     1. Grades any unresolved past entries in `predictions_ledger.json` against
@@ -1913,12 +1915,16 @@ def update_predictions_ledger(
         rec["status"] = res
         rec["graded_at_utc"] = now_iso
 
-    # 3. Snapshot pre-game standard predictions
+    # 3. Snapshot and refresh pre-game standard predictions (closing pre-tip lines + Top 5 +EV slip tags)
+    t5_set = top_5_keys or set()
+    tier_map = slip_tiers or {}
     for p in props:
         if p.get("line_type") != "standard" or not p.get("is_pregame") or p.get("hit_prob") is None or p.get("player_status") == "OUT":
             continue
         p_key = normalize_player_key(p["name"])
         rec_key = f"{date_str}::{p_key}::{p['stat_type'].lower()}"
+        is_t5 = rec_key in t5_set
+        s_tier = int(tier_map.get(rec_key, 0))
         if rec_key not in entries:
             entries[rec_key] = {
                 "key": rec_key,
@@ -1929,6 +1935,27 @@ def update_predictions_ledger(
                 "team": p["team"],
                 "matchup": p["matchup"],
                 "stat_type": p["stat_type"],
+                "opening_pp_line": p["pp_line"],
+                "pp_line": p["pp_line"],
+                "start_time_iso": p.get("start_time_iso"),
+                "has_market_odds": bool(p.get("has_market_odds")),
+                "book_line": p.get("book_line"),
+                "line_discrepancy": p.get("line_discrepancy"),
+                "projected": p["projected"],
+                "exp_min": p["exp_min"],
+                "hit_prob": p["hit_prob"],
+                "edge_pct": p["edge_pct"],
+                "recommended_side": p["recommended_side"],
+                "is_top5_slip": is_t5,
+                "slip_tier": s_tier,
+                "captured_at_utc": now_iso,
+                "updated_at_utc": now_iso,
+                "status": "PENDING",
+                "actual": None,
+                "graded_at_utc": None,
+            }
+        elif entries[rec_key].get("status") == "PENDING":
+            entries[rec_key].update({
                 "pp_line": p["pp_line"],
                 "has_market_odds": bool(p.get("has_market_odds")),
                 "book_line": p.get("book_line"),
@@ -1938,11 +1965,10 @@ def update_predictions_ledger(
                 "hit_prob": p["hit_prob"],
                 "edge_pct": p["edge_pct"],
                 "recommended_side": p["recommended_side"],
-                "captured_at_utc": now_iso,
-                "status": "PENDING",
-                "actual": None,
-                "graded_at_utc": None,
-            }
+                "is_top5_slip": is_t5,
+                "slip_tier": s_tier,
+                "updated_at_utc": now_iso,
+            })
 
     graded = [e for e in entries.values() if e.get("status") in ("HIT", "MISS")]
     hits = sum(1 for e in graded if e.get("status") == "HIT")
@@ -1951,6 +1977,20 @@ def update_predictions_ledger(
         4
     ) if graded else None
     roi = round(((hits * 1.9091 - len(graded)) / len(graded)) * 100.0, 2) if graded else None
+
+    graded_t5 = [e for e in graded if e.get("is_top5_slip")]
+    hits_t5 = sum(1 for e in graded_t5 if e.get("status") == "HIT")
+    t5_summary = {
+        "graded_count": len(graded_t5),
+        "hits": hits_t5,
+        "misses": len(graded_t5) - hits_t5,
+        "hit_rate": round((hits_t5 / len(graded_t5)) * 100.0, 2) if graded_t5 else None,
+        "brier_score": round(
+            sum((float(e["hit_prob"]) - (1.0 if e["status"] == "HIT" else 0.0)) ** 2 for e in graded_t5) / len(graded_t5),
+            4
+        ) if graded_t5 else None,
+        "flat_roi_pct": round(((hits_t5 * 1.9091 - len(graded_t5)) / len(graded_t5)) * 100.0, 2) if graded_t5 else None,
+    }
 
     # 4. Auto-tune per-category shrinkage multipliers once >= 25 real graded picks exist
     stat_mults: Dict[str, float] = {}
@@ -1989,6 +2029,7 @@ def update_predictions_ledger(
         "hit_rate": round((hits / len(graded)) * 100.0, 2) if graded else None,
         "brier_score": brier,
         "flat_roi_pct": roi,
+        "top5_slip_summary": t5_summary,
         "entries": sorted(entries.values(), key=lambda x: (x.get("date", ""), x.get("edge_pct") or 0.0), reverse=True)[:1500],
     }
 
@@ -2008,6 +2049,7 @@ def update_predictions_ledger(
         "hit_rate": ledger_payload["hit_rate"],
         "brier_score": ledger_payload["brier_score"],
         "flat_roi_pct": ledger_payload["flat_roi_pct"],
+        "top5_slip_summary": t5_summary,
         "auto_tuned_stat_mults": stat_mults,
     }
 
@@ -2395,7 +2437,13 @@ def score_slate_with_prizepicks(
         l10_min_sum = max(5.0, sum(gm["min"] for gm in l10_games))
         rate_per_min = sum(float(gm[raw_field]) for gm in all_games) / hist_min_sum
         l10_rate = sum(float(gm[raw_field]) for gm in l10_games) / l10_min_sum
-        l5_avg = sum(l10_arr[-5:]) / max(1, len(l10_arr[-5:]))
+        raw_l5 = sum(l10_arr[-5:]) / max(1, len(l10_arr[-5:]))
+        if len(l10_arr) >= 5:
+            s_l10 = sorted(l10_arr)
+            l10_med = s_l10[len(s_l10) // 2]
+            l5_avg = 0.70 * raw_l5 + 0.30 * l10_med
+        else:
+            l5_avg = raw_l5
 
         p_arch = _player_archetype_from_games(p_info["pos"], all_games)
         opp_arch_mult = float(def_arch_table.get((opp, p_arch, raw_field), 1.0))
@@ -2444,6 +2492,26 @@ def score_slate_with_prizepicks(
                 raw_over = 0.45 * mkt["devig_over"] + 0.35 * dist_over + 0.20 * emp_over
         else:
             raw_over = 0.65 * dist_over + 0.35 * emp_over
+
+        # Empirical PrizePicks ledger calibration guards (1,080+ graded props):
+        # 1) Dampen book-disagreeing picks (44.0% historical hit rate)
+        # 2) Dampen extreme unconfirmed model-vs-line gaps (39.3% MORE >= 4.0, 40.9% LESS >= 2.5)
+        # 3) Slightly reward sweet-spot LESS [0.3, 2.0] on core stats (62.3% historical hit rate)
+        model_diff = proj_val - pp_line
+        tentative_more = raw_over >= 0.50
+        book_diff_side = 0.0
+        if mkt["has_market_odds"] and mkt["consensus_line"] is not None:
+            bl_val = float(mkt["consensus_line"])
+            book_diff_side = (bl_val - pp_line) if tentative_more else (pp_line - bl_val)
+            if book_diff_side <= -0.5:
+                raw_over = 0.50 + 0.40 * (raw_over - 0.50)
+
+        if tentative_more and model_diff >= 3.5 and book_diff_side < 0.5:
+            raw_over = 0.50 + 0.35 * (raw_over - 0.50)
+        elif (not tentative_more) and (-model_diff) >= 2.5 and book_diff_side < 0.5:
+            raw_over = 0.50 + 0.45 * (raw_over - 0.50)
+        elif (not tentative_more) and (0.3 <= (-model_diff) <= 2.0) and stat_name not in ("3-PT Made", "Pts+Asts"):
+            raw_over = 0.50 + 1.15 * (raw_over - 0.50)
         stat_mult = float(tuned_stat_mults.get(stat_name, 1.0))
         stat_prior_mult = 0.70 if stat_name == "3-PT Made" else (0.80 if stat_name == "Pts+Asts" else 1.0)
         eff_lambda = round(lambda_star * 0.85 * stat_mult * stat_prior_mult, 3)
@@ -2535,23 +2603,35 @@ def score_slate_with_prizepicks(
         reverse=True,
     )
 
-    ledger_summary = update_predictions_ledger(date_str, props, logs_by_player_key)
-
     def _slip_priority_key(p: Dict[str, Any]) -> Tuple[int, float, float]:
         has_mkt = bool(p.get("has_market_odds"))
         z_val = float(p.get("z_score") or 0.0)
         edge_v = float(p.get("edge_pct") or -999.0)
         st = p.get("stat_type", "")
+        side = p.get("recommended_side", "MORE")
         book_line = p.get("book_line")
-        pp_line = p.get("pp_line")
-        disc = abs(float(book_line) - float(pp_line)) if (has_mkt and book_line is not None and pp_line is not None) else 0.0
-        if st in ("3-PT Made", "Pts+Asts") and not (has_mkt and edge_v >= 2.5):
+        pp_line = float(p.get("pp_line") or 0.0)
+        proj_v = float(p.get("projected") or pp_line)
+        side_diff = (proj_v - pp_line) if side == "MORE" else (pp_line - proj_v)
+        book_diff_s = 0.0
+        if has_mkt and book_line is not None:
+            book_diff_s = (float(book_line) - pp_line) if side == "MORE" else (pp_line - float(book_line))
+
+        if st in ("3-PT Made", "Pts+Asts") and not (has_mkt and book_diff_s >= 0.5 and edge_v >= 2.0):
             tier = 0
-        elif has_mkt and (z_val >= 0.40 or disc >= 0.5) and edge_v > 0:
+        elif has_mkt and book_diff_s <= -0.5:
+            tier = 0
+        elif side == "MORE" and side_diff >= 3.5 and book_diff_s < 0.5:
+            tier = 0
+        elif side == "LESS" and side_diff >= 2.5 and book_diff_s < 0.5:
+            tier = 0
+        elif edge_v <= 0:
+            tier = 0
+        elif (has_mkt and book_diff_s >= 0.5) or (side == "LESS" and 0.3 <= side_diff <= 2.0):
             tier = 3
-        elif has_mkt and edge_v > 0:
+        elif has_mkt or (side == "MORE" and 1.0 <= side_diff <= 3.0):
             tier = 2
-        elif z_val >= 0.40 and edge_v > 0:
+        elif z_val >= 0.40:
             tier = 1
         else:
             tier = 0
@@ -2563,12 +2643,20 @@ def score_slate_with_prizepicks(
     ]
     eligible_std.sort(key=_slip_priority_key, reverse=True)
 
+    slip_tiers: Dict[str, int] = {}
+    for p in eligible_std:
+        rk = f"{date_str}::{normalize_player_key(p['name'])}::{p['stat_type'].lower()}"
+        slip_tiers[rk] = _slip_priority_key(p)[0]
+
     top_5_legs = []
+    top_5_keys = set()
     seen_p = set()
     for p in eligible_std:
         if p["name"] in seen_p:
             continue
         seen_p.add(p["name"])
+        rk = f"{date_str}::{normalize_player_key(p['name'])}::{p['stat_type'].lower()}"
+        top_5_keys.add(rk)
         top_5_legs.append({
             "matchup": p["matchup"],
             "team": p["team"],
@@ -2578,6 +2666,14 @@ def score_slate_with_prizepicks(
         })
         if len(top_5_legs) == 5:
             break
+
+    ledger_summary = update_predictions_ledger(
+        date_str,
+        props,
+        logs_by_player_key,
+        top_5_keys=top_5_keys,
+        slip_tiers=slip_tiers,
+    )
 
     mc_summary = simulate_correlated_slip_mc(top_5_legs, {5: 10.0, 4: 2.0, 3: 0.4}, n_sims=10000)
 
