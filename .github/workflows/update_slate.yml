@@ -2,7 +2,7 @@ name: Update Live NBA Slate (ET Today & Tomorrow)
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
