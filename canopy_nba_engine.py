@@ -699,20 +699,61 @@ def _decode_cached_books(cached_books_raw: Dict[str, Any]) -> Dict[Tuple[str, st
     return out
 
 
+def _match_odds_event_id(
+    game: Dict[str, Any],
+    events_list: List[Dict[str, Any]],
+    date_str: str,
+) -> Optional[str]:
+    g_away = _norm_odds_team(game.get("away_name", ""))
+    g_home = _norm_odds_team(game.get("home_name", ""))
+    g_away_nick = g_away.split()[-1] if g_away else ""
+    g_home_nick = g_home.split()[-1] if g_home else ""
+    for ev in events_list:
+        if not isinstance(ev, dict) or not ev.get("id"):
+            continue
+        commence = str(ev.get("commence_time", ""))
+        ev_et_date = ""
+        if commence:
+            try:
+                ev_et_date = datetime.fromisoformat(commence.replace("Z", "+00:00")).astimezone(ET_ZONE).strftime("%Y-%m-%d")
+            except Exception:
+                pass
+        if ev_et_date and ev_et_date != date_str:
+            continue
+        a_name = _norm_odds_team(ev.get("away_team", ""))
+        h_name = _norm_odds_team(ev.get("home_team", ""))
+        a_nick = a_name.split()[-1] if a_name else ""
+        h_nick = h_name.split()[-1] if h_name else ""
+        if (a_name, h_name) == (g_away, g_home) or (g_away_nick and g_home_nick and (a_nick, h_nick) == (g_away_nick, g_home_nick)):
+            return str(ev["id"])
+        if g_away_nick and g_home_nick and ((g_away_nick in a_name and g_home_nick in h_name) or (a_nick in g_away and h_nick in g_home)):
+            return str(ev["id"])
+    return None
+
+
 def fetch_the_odds_api_props(
     date_str: str,
     games: List[Dict[str, Any]],
     cache_path: str = DEFAULT_ODDS_CACHE_PATH,
+    status_out: Optional[Dict[str, Any]] = None,
 ) -> Dict[Tuple[str, str], Dict[str, Dict[str, Any]]]:
     """
     Fetches real US sportsbook player prop lines & odds from The Odds API v4
-    with strict monthly quota protection:
+    with per-game incremental caching and monthly quota protection:
     - Only fetches for today's ET slate after 10:00 AM ET (when books have posted).
-    - 12-hour TTL once populated (max 1 fetch/game-day); 90-min retry if empty.
-    - 4 core markets/game (or 3/game when tight), plus a live daily budget cap
-      computed from `x-requests-remaining / days_left_in_month` and a 15-credit reserve.
+    - Tracks `fetched_games` individually so early-day partial slates or newly
+      posted games backfill automatically (45-min retry cooldown per empty game)
+      instead of locking the entire day for 12 hours.
+    - Uses 3 core markets/game on slates >= 6 games or tight monthly budgets, and
+      flexes daily_budget up to cover the full slate while guarding a 15-credit reserve.
     """
+    def _set_status(state: str, reason: str, **extra: Any) -> None:
+        if isinstance(status_out, dict):
+            status_out.clear()
+            status_out.update({"state": state, "reason": reason, **extra})
+
     if not games:
+        _set_status("skipped", "no_games")
         return {}
 
     now_utc = datetime.now(timezone.utc)
@@ -729,23 +770,47 @@ def fetch_the_odds_api_props(
 
     cached_date = cache_data.get(date_str)
     cached_books_raw = (cached_date.get("books_by_prop") or {}) if isinstance(cached_date, dict) else {}
-    if isinstance(cached_date, dict):
-        age_sec = now_ts - float(cached_date.get("fetched_ts", 0))
-        ttl = ODDS_CACHE_TTL_SECONDS if len(cached_books_raw) > 0 else 5400
-        if age_sec < ttl:
-            return _decode_cached_books(cached_books_raw)
+    books_by_prop = _decode_cached_books(cached_books_raw)
+    fetched_games: List[str] = list(cached_date.get("fetched_games") or []) if isinstance(cached_date, dict) else []
+    fetched_games_set = set(fetched_games)
+    attempted_games_ts: Dict[str, float] = dict(cached_date.get("attempted_games_ts") or {}) if isinstance(cached_date, dict) else {}
 
     # Do not spend credits on tomorrow's slate or before 10:00 AM ET when books haven't posted
     if date_str != today_et or now_et.hour < 10:
-        return _decode_cached_books(cached_books_raw) if cached_books_raw else {}
+        _set_status("deferred", "not_today_or_before_10am_et", cached_props=len(books_by_prop))
+        return books_by_prop
 
     pregame_games = [g for g in games if g.get("is_pregame")]
     if not pregame_games:
-        return _decode_cached_books(cached_books_raw) if cached_books_raw else {}
+        _set_status("cached", "no_pregame_games", cached_props=len(books_by_prop))
+        return books_by_prop
+
+    missing_games = [g for g in pregame_games if g.get("matchup") not in fetched_games_set]
+    if not missing_games and isinstance(cached_date, dict) and len(cached_books_raw) > 0:
+        age_sec = now_ts - float(cached_date.get("fetched_ts", 0))
+        if age_sec < ODDS_CACHE_TTL_SECONDS:
+            _set_status("cached_full", "all_pregame_games_cached", cached_props=len(books_by_prop), fetched_games=fetched_games)
+            return books_by_prop
+        # 12h TTL expired; refresh all pregame games
+        missing_games = list(pregame_games)
+
+    due_games = [
+        g for g in missing_games
+        if (now_ts - float(attempted_games_ts.get(g.get("matchup", ""), 0))) >= 2700
+    ]
+    if not due_games:
+        _set_status(
+            "cooldown",
+            "missing_games_in_retry_cooldown",
+            cached_props=len(books_by_prop),
+            missing_games=[g.get("matchup") for g in missing_games],
+        )
+        return books_by_prop
 
     api_key = os.environ.get("ODDS_API_KEY", "").strip()
     if not api_key:
-        return _decode_cached_books(cached_books_raw) if cached_books_raw else {}
+        _set_status("error", "missing_odds_api_key", cached_props=len(books_by_prop))
+        return books_by_prop
 
     # Compute remaining days in current month for daily budget pacing
     next_month = (now_et.replace(day=28) + timedelta(days=4)).replace(day=1)
@@ -756,19 +821,16 @@ def fetch_the_odds_api_props(
 
     base_url = "/".join(["https:", "", "api.the-odds-api.com", "v4/sports/basketball_nba"])
     events_url = f"{base_url}/events?apiKey={api_key}"
-    events_list, ev_headers, _ = http_get_json_with_headers(events_url, timeout=8.0)
+    events_list, ev_headers, ev_err = http_get_json_with_headers(events_url, timeout=8.0)
     if not isinstance(events_list, list):
-        return _decode_cached_books(cached_books_raw) if cached_books_raw else {}
+        _set_status("error", f"events_fetch_failed:{ev_err or 'unknown'}", cached_props=len(books_by_prop))
+        return books_by_prop
 
     rem_hdr = ev_headers.get("x-requests-remaining")
     remaining = int(float(rem_hdr)) if rem_hdr is not None else int(quota_info.get("remaining", 346))
-    daily_budget = max(8, int(((remaining - 15) / max(1, days_left)) * 1.35))
 
-    if remaining <= 15 or spent_today >= daily_budget:
-        return _decode_cached_books(cached_books_raw) if cached_books_raw else {}
-
-    # Auto-trim to 3 markets/game if budget is tight (< 14 credits/day remaining)
-    if remaining < days_left * 14:
+    # Use 3 core markets/game on larger slates (>= 6 games) or tight monthly budgets
+    if len(pregame_games) >= 6 or remaining < days_left * 18:
         active_markets = {
             "player_points": "Points",
             "player_rebounds": "Rebounds",
@@ -778,46 +840,59 @@ def fetch_the_odds_api_props(
         active_markets = dict(ODDS_API_MARKET_MAP)
     cost_per_game = len(active_markets)
 
-    game_pairs = [
-        (_norm_odds_team(g.get("away_name", "")), _norm_odds_team(g.get("home_name", "")))
-        for g in pregame_games
-    ]
-    game_nick_pairs = {
-        (aw.split()[-1] if aw else "", hm.split()[-1] if hm else "")
-        for aw, hm in game_pairs
-    }
-    matched_event_ids: List[str] = []
-    for ev in events_list:
-        if not isinstance(ev, dict) or not ev.get("id"):
-            continue
-        commence = str(ev.get("commence_time", ""))
-        ev_et_date = ""
-        if commence:
-            try:
-                ev_et_date = datetime.fromisoformat(commence.replace("Z", "+00:00")).astimezone(ET_ZONE).strftime("%Y-%m-%d")
-            except Exception:
-                pass
-        a_name = _norm_odds_team(ev.get("away_team", ""))
-        h_name = _norm_odds_team(ev.get("home_team", ""))
-        a_nick = a_name.split()[-1] if a_name else ""
-        h_nick = h_name.split()[-1] if h_name else ""
-        if (a_name, h_name) in game_pairs or (a_nick, h_nick) in game_nick_pairs:
-            if not ev_et_date or ev_et_date == date_str:
-                matched_event_ids.append(str(ev["id"]))
-        elif ev_et_date == date_str and any((a_nick and a_nick in gn[0]) or (h_nick and h_nick in gn[1]) for gn in game_pairs):
-            matched_event_ids.append(str(ev["id"]))
+    base_daily_budget = max(12, int(((remaining - 15) / max(1, days_left)) * 1.35))
+    slate_target_budget = min(45, max(len(pregame_games) * cost_per_game, spent_today + len(due_games) * cost_per_game))
+    daily_budget = min(max(0, remaining - 15), max(base_daily_budget, slate_target_budget))
 
-    if not matched_event_ids:
-        return _decode_cached_books(cached_books_raw) if cached_books_raw else {}
+    if remaining <= 15 or spent_today >= daily_budget:
+        _set_status(
+            "budget_limited",
+            "remaining_or_daily_budget_exhausted",
+            remaining=remaining,
+            spent_today=spent_today,
+            daily_budget=daily_budget,
+            cached_props=len(books_by_prop),
+        )
+        return books_by_prop
+
+    matched_targets: List[Tuple[str, str]] = []
+    for g in due_games:
+        matchup = str(g.get("matchup", ""))
+        ev_id = _match_odds_event_id(g, events_list, date_str)
+        if ev_id:
+            matched_targets.append((ev_id, matchup))
+        else:
+            attempted_games_ts[matchup] = now_ts
+
+    if not matched_targets:
+        cache_data[date_str] = {
+            "fetched_ts": float(cached_date.get("fetched_ts", now_ts)) if isinstance(cached_date, dict) else now_ts,
+            "fetched_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "fetched_games": fetched_games,
+            "attempted_games_ts": attempted_games_ts,
+            "books_by_prop": {f"{pk}::{st}": books for (pk, st), books in books_by_prop.items()},
+        }
+        try:
+            tmp_c = f"{cache_path}.tmp"
+            with open(tmp_c, "w", encoding="utf-8") as f:
+                f.write(json.dumps(cache_data, indent=2))
+            os.replace(tmp_c, cache_path)
+        except Exception:
+            pass
+        _set_status("no_events_matched", "no_odds_api_events_matched_due_games", cached_props=len(books_by_prop))
+        return books_by_prop
 
     markets_param = ",".join(active_markets.keys())
-    books_by_prop: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+    newly_fetched_games: List[str] = []
+    budget_stopped = False
 
-    for ev_id in matched_event_ids:
+    for ev_id, matchup in matched_targets:
         if remaining - cost_per_game < 15 or spent_today + cost_per_game > daily_budget:
+            budget_stopped = True
             break
         odds_url = f"{base_url}/events/{ev_id}/odds?apiKey={api_key}&regions=us&markets={markets_param}&oddsFormat=american"
         ev_odds, od_headers, _ = http_get_json_with_headers(odds_url, timeout=10.0)
+        attempted_games_ts[matchup] = now_ts
         if od_headers.get("x-requests-last") is not None:
             last_cost = int(float(od_headers["x-requests-last"]))
             spent_today += last_cost
@@ -830,6 +905,7 @@ def fetch_the_odds_api_props(
 
         if not isinstance(ev_odds, dict):
             continue
+        game_props_added = 0
         for bm in ev_odds.get("bookmakers", []):
             bm_title = str(bm.get("title") or bm.get("key") or "Sportsbook")
             for mkt in bm.get("markets", []):
@@ -850,6 +926,12 @@ def fetch_the_odds_api_props(
                 for pk, q in by_player.items():
                     if "over" in q and "under" in q:
                         books_by_prop.setdefault((pk, stat_name), {})[bm_title] = q
+                        game_props_added += 1
+        if game_props_added > 0:
+            if matchup not in fetched_games_set:
+                fetched_games.append(matchup)
+                fetched_games_set.add(matchup)
+            newly_fetched_games.append(matchup)
 
     cache_data["_quota"] = {
         "date": today_et,
@@ -860,30 +942,32 @@ def fetch_the_odds_api_props(
         "updated_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
-    if books_by_prop or not cached_books_raw:
-        try:
-            serializable = {f"{pk}::{st}": books for (pk, st), books in books_by_prop.items()}
-            cache_data[date_str] = {
-                "fetched_ts": now_ts,
-                "fetched_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "books_by_prop": serializable,
-            }
-            tmp_c = f"{cache_path}.tmp"
-            with open(tmp_c, "w", encoding="utf-8") as f:
-                f.write(json.dumps(cache_data, indent=2))
-            os.replace(tmp_c, cache_path)
-        except Exception:
-            pass
-    elif cached_books_raw:
-        try:
-            tmp_c = f"{cache_path}.tmp"
-            with open(tmp_c, "w", encoding="utf-8") as f:
-                f.write(json.dumps(cache_data, indent=2))
-            os.replace(tmp_c, cache_path)
-        except Exception:
-            pass
-        return _decode_cached_books(cached_books_raw)
+    try:
+        serializable = {f"{pk}::{st}": books for (pk, st), books in books_by_prop.items()}
+        cache_data[date_str] = {
+            "fetched_ts": now_ts,
+            "fetched_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "fetched_games": fetched_games,
+            "attempted_games_ts": attempted_games_ts,
+            "books_by_prop": serializable,
+        }
+        tmp_c = f"{cache_path}.tmp"
+        with open(tmp_c, "w", encoding="utf-8") as f:
+            f.write(json.dumps(cache_data, indent=2))
+        os.replace(tmp_c, cache_path)
+    except Exception:
+        pass
 
+    _set_status(
+        "partial_budget" if budget_stopped else "ok",
+        "fetched_live_odds",
+        newly_fetched_games=newly_fetched_games,
+        fetched_games=fetched_games,
+        total_cached_props=len(books_by_prop),
+        spent_today=spent_today,
+        daily_budget=daily_budget,
+        remaining=remaining,
+    )
     return books_by_prop
 
 
@@ -2058,7 +2142,8 @@ def score_slate_with_prizepicks(
         p for p in pp_projections
         if (p.get("et_date") == date_str) or (not p.get("et_date") and p.get("team") in game_by_team)
     ]
-    books_by_prop = fetch_the_odds_api_props(date_str, games) if date_pp else {}
+    odds_api_status: Dict[str, Any] = {"state": "skipped", "reason": "no_prizepicks_props"}
+    books_by_prop = fetch_the_odds_api_props(date_str, games, status_out=odds_api_status) if date_pp else {}
 
     props: List[Dict[str, Any]] = []
     for pp in date_pp:
@@ -2454,6 +2539,7 @@ def score_slate_with_prizepicks(
         "model_version": MODEL_VERSION,
         "is_live": bool(schedule_is_live and len(live_player_logs) > 0),
         "prizepicks_status": pp_status,
+        "odds_api_status": odds_api_status,
         "experimental_disclaimer": "Experimental statistical model. Edge & ROI figures are out-of-sample estimates, not guaranteed returns.",
         "games_count": len(games),
         "players_ingested_count": len(live_player_logs),

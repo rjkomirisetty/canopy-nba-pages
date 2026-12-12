@@ -1836,6 +1836,26 @@
           return;
         }
 
+        const hiddenByMarketCount = appState.marketOddsOnly
+          ? appState.props.filter(p => (p.lineType || 'standard').toLowerCase() === 'standard' && p.playerStatus !== 'OUT' && !isPlayerRuledOut(p.name) && p.hitProb != null).length
+          : 0;
+        if (hiddenByMarketCount > 0) {
+          container.innerHTML = `
+            <div class="glass-card p-6 text-center border border-amber-500/30 flex flex-col items-center gap-3">
+              <div class="text-xs text-amber-300 font-semibold">
+                Market Odds Only is hiding ${hiddenByMarketCount} active PrizePicks standard props for ${appState.currentDate}
+              </div>
+              <p class="text-xs text-stone-400 max-w-md">
+                Sportsbooks haven't posted player prop odds for this slate yet, so 0 props have market odds. You can still view all ${hiddenByMarketCount} ESPN gamelog-projected props.
+              </p>
+              <button onclick="document.getElementById('marketOddsOnlyToggle').checked = false; toggleMarketOddsOnly(false);" class="touch-btn px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition">
+                Show All ${hiddenByMarketCount} Model Props
+              </button>
+            </div>
+          `;
+          return;
+        }
+
         container.innerHTML = `
           <div class="glass-card p-8 text-center text-stone-400 text-xs">
             No active props match this filter. Try switching to "All Stats" or "All Matchups".
