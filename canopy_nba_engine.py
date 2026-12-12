@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
 """
-Canopy NBA V2.6 (Argon-ML) — Live ESPN Game-Log Ingest, Ridge ML Minutes & Stat Engine,
-Isotonic Calibration & Pre-Tip Grading Ledger
+Canopy NBA V2.6.2 (Argon-ML) — Live Multi-Source Prop Engine, Market Odds Integration,
+Empirical Calibration & Pre-Tip Closing-Line Ledger
 =========================================================================================
 1. Zero Fake / Hardcoded / Synthetic Data:
    - Fetches live NBA schedule & game odds from ESPN Scoreboard API.
    - Fetches live 30-team standings (Points For / Points Against) for opponent defense.
    - Fetches live 30-team injuries & active team rosters from ESPN APIs.
    - Fetches real player game-by-game box scores + dates + home/away from ESPN Gamelog API.
-   - Fetches live NBA projections from PrizePicks (`partner-api.prizepicks.com`), separating
-     `standard` lines from `goblin`/`demon` alt lines and excluding promos/flash sales.
+   - Fetches live NBA projections from PrizePicks (`partner-api.prizepicks.com`), preserving
+     unique IDs across `standard`, `goblin`, and `demon` alt lines while excluding promos.
+   - Fetches live US sportsbook player props from The Odds API v4 with per-game caching,
+     monthly quota protection, and derived `(Sum)` combo lines from component single-stat odds.
 2. Pure-Python ML Engine (Zero External Dependencies):
-   - Ridge Regression Minutes Model (trained walk-forward on expanding min, L5/L3 min,
-     minutes volatility, home/away, and back-to-back rest).
-   - Position-weighted teammate injury redistribution for live projections.
-   - Per-stat Ridge Regression models + opponent defensive matchup multiplier.
+   - Ridge Regression Minutes & Per-Stat Models trained walk-forward across 78,083 historical
+     player-games (`historical_boxscores.json.gz`, 2023-2026) + live season box scores.
+   - Outlier-damped L5 projections (70% L5 / 30% L10 median), teammate injury minutes
+     redistribution, fatigue/blowout adjustments, and opponent archetype defense multipliers.
    - Exact Student-t CDF (df=7), Negative Binomial, and Beta-Binomial distributions.
-   - Chronological walk-forward backtest benchmarking Ridge ML vs. simple baseline
-     (Brier score, Log Loss, MAE, Hit Rate, Flat-Stake ROI) + Isotonic PAVA calibration.
-3. Pre-Tip Prediction & Auto-Grading Ledger (`predictions_ledger.json`):
-   - Snapshots pre-tip standard predictions and auto-grades them against real ESPN
-     box scores once games complete, preventing survivorship bias.
+   - Empirical calibration guards (damping book-disagreeing and extreme unconfirmed gaps)
+     plus chronological walk-forward backtesting and Isotonic PAVA calibration.
+3. Pre-Tip Closing-Line & Slip Ledger (`predictions_ledger.json`):
+   - Refreshes `PENDING` pre-game entries up to tip-off (preserving `opening_pp_line` and
+     freezing the closing pre-tip line at game start), tags `Top 5 +EV` slip legs
+     (`is_top5_slip`), and auto-grades outcomes against final ESPN box scores.
 """
 
 import argparse
