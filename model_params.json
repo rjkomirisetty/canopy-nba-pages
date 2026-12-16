@@ -1,5 +1,4 @@
 {
-<<<<<<< Updated upstream
   "updated_at_utc": "2026-12-15T11:22:51Z",
   "graded_sample": 1250,
   "graded_brier": 0.2568,
@@ -13,20 +12,5 @@
     "Points": 0.973,
     "Pts+Rebs": 0.85,
     "Pts+Asts": 0.85
-=======
-  "updated_at_utc": "2026-12-16T02:27:52Z",
-  "graded_sample": 1331,
-  "graded_brier": 0.2511,
-  "graded_hit_rate": 49.89,
-  "stat_shrinkage_mult": {
-    "Assists": 1.15,
-    "Rebs+Asts": 0.85,
-    "Pts+Rebs+Asts": 0.85,
-    "Points": 0.85,
-    "Rebounds": 0.85,
-    "Pts+Rebs": 0.85,
-    "Pts+Asts": 0.85,
-    "3-PT Made": 1.042
->>>>>>> Stashed changes
   }
 }
