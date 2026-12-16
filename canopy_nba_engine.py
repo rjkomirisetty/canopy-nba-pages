@@ -183,10 +183,10 @@ def compute_defense_vs_archetype_table(player_logs: List[Dict[str, Any]]) -> Dic
 
     table: Dict[Tuple[str, int, str], float] = {}
     for k, (s_act, s_exp) in acc.items():
-        # Bayesian shrinkage toward 1.0 (prior weight = 25 * avg_stat)
-        prior_w = 120.0 if k[2] in ("pts", "pra", "pr", "pa") else 45.0
+        # Bayesian shrinkage toward 1.0 (stronger archetype matchup signal)
+        prior_w = 60.0 if k[2] in ("pts", "pra", "pr", "pa") else 22.0
         mult = (s_act + prior_w) / (s_exp + prior_w)
-        table[k] = round(max(0.85, min(1.15, mult)), 4)
+        table[k] = round(max(0.80, min(1.20, mult)), 4)
     return table
 
 
@@ -409,6 +409,151 @@ def predict_ridge(weights: Optional[List[float]], x: List[float], fallback: floa
     return val
 
 
+class HistGBDTRegressor:
+    """
+    Pure-Python Histogram Gradient Boosted Regression Trees (depth=2)
+    with quantile-binned splits, L2 leaf regularization, and deterministic
+    stride subsampling. Stacked on Ridge residuals when n >= 2000.
+    """
+    def __init__(
+        self,
+        n_trees: int = 25,
+        lr: float = 0.06,
+        reg_lambda: float = 80.0,
+        min_child_weight: int = 60,
+        n_bins: int = 16,
+        subsample: float = 0.8,
+    ) -> None:
+        self.n_trees = n_trees
+        self.lr = lr
+        self.reg_lambda = reg_lambda
+        self.min_child_weight = min_child_weight
+        self.n_bins = n_bins
+        self.subsample = subsample
+        self.trees: List[Any] = []
+        self.bin_edges: List[List[float]] = []
+
+    def _compute_bin_edges(self, X: List[List[float]]) -> List[List[float]]:
+        d = len(X[0])
+        n = len(X)
+        edges: List[List[float]] = []
+        step = max(1, n // 500)
+        sample_idx = list(range(0, n, step))
+        for j in range(d):
+            col = sorted(X[i][j] for i in sample_idx)
+            m = len(col)
+            e: List[float] = []
+            for b in range(1, self.n_bins):
+                val = col[min(m - 1, int(b * m / self.n_bins))]
+                if not e or val > e[-1] + 1e-12:
+                    e.append(val)
+            edges.append(e)
+        return edges
+
+    @staticmethod
+    def _bin_val(val: float, edges_j: List[float]) -> int:
+        lo, hi = 0, len(edges_j)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if val <= edges_j[mid]:
+                hi = mid
+            else:
+                lo = mid + 1
+        return lo
+
+    def _fit_node(self, X_binned: List[List[int]], res: List[float], indices: List[int], depth: int) -> Any:
+        n = len(indices)
+        g_sum = sum(res[i] for i in indices)
+        leaf_val = g_sum / (n + self.reg_lambda)
+        if depth >= 2 or n < 2 * self.min_child_weight:
+            return ("leaf", leaf_val)
+
+        d = len(X_binned[0])
+        parent_gain = (g_sum * g_sum) / (n + self.reg_lambda)
+        best_gain = 1e-6
+        best_feat = -1
+        best_bin = -1
+
+        for j in range(d):
+            nb = len(self.bin_edges[j]) + 1
+            if nb <= 1:
+                continue
+            b_sum = [0.0] * nb
+            b_cnt = [0] * nb
+            for i in indices:
+                b = X_binned[i][j]
+                b_sum[b] += res[i]
+                b_cnt[b] += 1
+
+            l_sum = 0.0
+            l_cnt = 0
+            for b in range(nb - 1):
+                l_sum += b_sum[b]
+                l_cnt += b_cnt[b]
+                r_cnt = n - l_cnt
+                if l_cnt < self.min_child_weight or r_cnt < self.min_child_weight:
+                    continue
+                r_sum = g_sum - l_sum
+                gain = (l_sum * l_sum) / (l_cnt + self.reg_lambda) + (r_sum * r_sum) / (r_cnt + self.reg_lambda) - parent_gain
+                if gain > best_gain:
+                    best_gain = gain
+                    best_feat = j
+                    best_bin = b
+
+        if best_feat < 0:
+            return ("leaf", leaf_val)
+
+        thresh = self.bin_edges[best_feat][best_bin]
+        left_idx = [i for i in indices if X_binned[i][best_feat] <= best_bin]
+        right_idx = [i for i in indices if X_binned[i][best_feat] > best_bin]
+        return (
+            "split",
+            best_feat,
+            thresh,
+            self._fit_node(X_binned, res, left_idx, depth + 1),
+            self._fit_node(X_binned, res, right_idx, depth + 1),
+        )
+
+    def fit(self, X: List[List[float]], y: List[float]) -> "HistGBDTRegressor":
+        if len(X) < 50:
+            return self
+        self.bin_edges = self._compute_bin_edges(X)
+        n = len(X)
+        d = len(X[0])
+        X_binned = [[self._bin_val(X[i][j], self.bin_edges[j]) for j in range(d)] for i in range(n)]
+        res = list(y)
+        self.trees = []
+        for t in range(self.n_trees):
+            if self.subsample < 1.0:
+                stride = 5
+                offset = t % stride
+                indices = [i for i in range(n) if (i % stride) != offset]
+            else:
+                indices = list(range(n))
+            tree = self._fit_node(X_binned, res, indices, 0)
+            self.trees.append(tree)
+            for i in range(n):
+                res[i] -= self.lr * self._predict_tree(tree, X[i])
+        return self
+
+    @staticmethod
+    def _predict_tree(node: Any, x: List[float]) -> float:
+        while node[0] == "split":
+            if x[node[1]] <= node[2]:
+                node = node[3]
+            else:
+                node = node[4]
+        return node[1]
+
+    def predict_one(self, x: List[float]) -> float:
+        if not self.trees:
+            return 0.0
+        s = 0.0
+        for tree in self.trees:
+            s += self._predict_tree(tree, x)
+        return self.lr * s
+
+
 def fit_isotonic_pava(probs: List[float], outcomes: List[float]) -> List[Tuple[float, float]]:
     """
     Pool-Adjacent-Violators Algorithm (PAVA) for non-parametric isotonic
@@ -483,6 +628,56 @@ def normal_cdf(x: float, mean: float = 0.0, std_dev: float = 1.0) -> float:
     if std_dev <= 0:
         return 1.0 if x >= mean else 0.0
     return 0.5 * (1.0 + math.erf((x - mean) / (std_dev * math.sqrt(2.0))))
+
+
+def normal_ppf(p: float) -> float:
+    """Acklam's rational approximation to inverse standard normal CDF."""
+    p = max(1e-7, min(1.0 - 1e-7, p))
+    a = [
+        -3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
+        1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00,
+    ]
+    b = [
+        -5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
+        6.680131188771972e+01, -1.328068155288572e+01,
+    ]
+    c = [
+        -7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
+        -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00,
+    ]
+    d = [
+        7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00,
+        3.754408661907416e+00,
+    ]
+    plow = 0.02425
+    phigh = 1.0 - plow
+    if p < plow:
+        q = math.sqrt(-2.0 * math.log(p))
+        return (((((c[0]*q + c[1])*q + c[2])*q + c[3])*q + c[4])*q + c[5]) / ((((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1.0)
+    elif p <= phigh:
+        q = p - 0.5
+        r = q * q
+        return (((((a[0]*r + a[1])*r + a[2])*r + a[3])*r + a[4])*r + a[5])*q / (((((b[0]*r + b[1])*r + b[2])*r + b[3])*r + b[4])*r + 1.0)
+    else:
+        q = math.sqrt(-2.0 * math.log(1.0 - p))
+        return -(((((c[0]*q + c[1])*q + c[2])*q + c[3])*q + c[4])*q + c[5]) / ((((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1.0)
+
+
+def power_devig_over(imp_o: float, imp_u: float) -> float:
+    """Power method devigging: solves imp_o^k + imp_u^k = 1 for fair Over probability."""
+    imp_o = max(0.01, min(0.99, imp_o))
+    imp_u = max(0.01, min(0.99, imp_u))
+    if imp_o + imp_u <= 1.0001:
+        return imp_o / (imp_o + imp_u)
+    lo, hi = 1.0, 4.0
+    for _ in range(16):
+        mid = 0.5 * (lo + hi)
+        if (imp_o ** mid + imp_u ** mid) > 1.0:
+            lo = mid
+        else:
+            hi = mid
+    k = 0.5 * (lo + hi)
+    return max(0.01, min(0.99, imp_o ** k))
 
 
 def reg_incomplete_beta(x: float, a: float, b: float) -> float:
@@ -590,7 +785,11 @@ def beta_binomial_over_prob(line: float, mean_made: float, est_attempts: float) 
 def compute_stat_specific_over_prob(stat_type: str, line: float, projected: float, std_dev: float, tpm_att: float = 6.0) -> Tuple[float, str]:
     if stat_type == "Points":
         return 1.0 - exact_student_t_cdf(line, projected, std_dev, df=7.0), "Exact Student-t (df=7)"
-    elif stat_type in ("Rebounds", "Assists"):
+    elif stat_type == "Rebounds":
+        nb_p = negative_binomial_over_prob(line, projected, std_dev)
+        st_p = 1.0 - exact_student_t_cdf(line, projected, std_dev, df=7.0)
+        return 0.50 * nb_p + 0.50 * st_p, "NegBin + Student-t Blend"
+    elif stat_type == "Assists":
         return negative_binomial_over_prob(line, projected, std_dev), "Negative Binomial"
     elif stat_type == "3-PT Made":
         return beta_binomial_over_prob(line, projected, tpm_att), "Beta-Binomial"
@@ -630,10 +829,12 @@ def derive_combo_books_from_singles(
             if common_bk:
                 for bk in sorted(common_bk):
                     total_line = sum(float(cb[bk]["line"]) for cb in comp_books)
+                    fair_comps = [power_devig_over(american_to_implied(int(cb[bk]["over"])), american_to_implied(int(cb[bk]["under"]))) for cb in comp_books]
+                    avg_fair = sum(fair_comps) / len(fair_comps)
                     combo_quotes[bk] = {
                         "line": round(total_line * 2.0) / 2.0,
-                        "over": -110,
-                        "under": -110,
+                        "over": implied_to_american(avg_fair),
+                        "under": implied_to_american(1.0 - avg_fair),
                     }
             else:
                 comp_means = [
@@ -669,8 +870,8 @@ def compute_verified_market(books: Optional[Dict[str, Dict[str, Any]]], pp_line:
         u_odds = int(q["under"])
         imp_o = american_to_implied(o_odds)
         imp_u = american_to_implied(u_odds)
-        fair_o = imp_o / (imp_o + imp_u)
-        z_shift = (fair_o - 0.50) * 2.40
+        fair_o = power_devig_over(imp_o, imp_u)
+        z_shift = normal_ppf(fair_o)
         implied_means.append(b_line + z_shift * std_dev)
         lines.append(b_line)
         over_odds_list.append(o_odds)
@@ -842,9 +1043,9 @@ def fetch_team_standings_stats() -> Dict[str, Dict[str, float]]:
     league_avg_pa = sum(v["avg_pa"] for v in raw_teams.values()) / len(raw_teams)
     league_avg_total = sum(v["avg_pf"] + v["avg_pa"] for v in raw_teams.values()) / len(raw_teams)
     for abbr, v in raw_teams.items():
-        # Damped defensive multiplier (0.93 to 1.07)
+        # Opponent defensive multiplier (0.90 to 1.10, increased sensitivity)
         ratio = v["avg_pa"] / max(90.0, league_avg_pa)
-        v["def_mult"] = round(max(0.93, min(1.07, 1.0 + 0.65 * (ratio - 1.0))), 4)
+        v["def_mult"] = round(max(0.90, min(1.10, 1.0 + 0.90 * (ratio - 1.0))), 4)
         v["avg_total"] = round(v["avg_pf"] + v["avg_pa"], 2)
         v["league_avg_total"] = round(league_avg_total, 2)
     return raw_teams
@@ -1515,6 +1716,173 @@ def load_historical_boxscores(path: str = DEFAULT_HIST_BOXSCORES_PATH) -> List[D
         return []
 
 
+def _compute_opp_player_delta(
+    history: List[Dict[str, Any]],
+    opp_abbr: str,
+    field: str,
+    mean_val: float,
+) -> float:
+    """Bayesian-shrunk player-vs-opponent historical delta from prior games only (zero leakage)."""
+    if not opp_abbr:
+        return 0.0
+    vs_opp = [float(g[field]) for g in history if g.get("opp_abbr") == opp_abbr]
+    if not vs_opp:
+        return 0.0
+    shrunk_mean = (sum(vs_opp) + 4.0 * mean_val) / (len(vs_opp) + 4.0)
+    return shrunk_mean - mean_val
+
+
+def _compute_advanced_stat_signals(
+    history: List[Dict[str, Any]],
+    field: str,
+    is_home: float,
+    target_date_str: str,
+    mean_val: float,
+    s_rate: float,
+) -> Tuple[float, float, float, float]:
+    """Computes (ewma_rate, usg_delta, home_away_delta, days_rest_norm) strictly from prior games."""
+    if not history:
+        return s_rate, 0.0, 0.0, 0.5
+
+    # 1. EWMA per-minute rate (decay=0.85, newest games weighted highest)
+    w_sum = 0.0
+    stat_w_sum = 0.0
+    min_w_sum = 0.0
+    decay = 0.85
+    w = 1.0
+    for g in reversed(history[-15:]):
+        g_min = max(1.0, float(g.get("min", 0.0)))
+        g_val = float(g.get(field, 0.0))
+        stat_w_sum += w * g_val
+        min_w_sum += w * g_min
+        w_sum += w
+        w *= decay
+    ewma_rate = (stat_w_sum / min_w_sum) if min_w_sum > 0 else s_rate
+
+    # 2. Recent usage trend (L5 usage - season usage, normalized)
+    s_usg = sum(float(g.get("usg", 20.0)) for g in history) / len(history)
+    l5_usg = sum(float(g.get("usg", 20.0)) for g in history[-5:]) / min(5, len(history))
+    usg_delta = (l5_usg - s_usg) / 10.0
+
+    # 3. Player-specific home/away split (Bayesian-shrunk toward season mean)
+    venue_vals = [
+        float(g[field])
+        for g in history
+        if (float(g.get("is_home", 0.5)) >= 0.5) == (float(is_home) >= 0.5)
+    ]
+    if venue_vals:
+        shrunk_venue = (sum(venue_vals) + 5.0 * mean_val) / (len(venue_vals) + 5.0)
+        home_away_delta = shrunk_venue - mean_val
+    else:
+        home_away_delta = 0.0
+
+    # 4. Normalized days rest (0.25 for B2B, 0.50 for 1-day rest, up to 1.0 for 4+ days)
+    days_rest_norm = 0.5
+    last_date = history[-1].get("et_date", "")
+    if target_date_str and last_date:
+        try:
+            d_cur = datetime.strptime(target_date_str, "%Y-%m-%d")
+            d_prev = datetime.strptime(last_date, "%Y-%m-%d")
+            diff = max(1, (d_cur - d_prev).days)
+            days_rest_norm = min(4.0, float(diff)) / 4.0
+        except Exception:
+            pass
+
+    return ewma_rate, usg_delta, home_away_delta, days_rest_norm
+
+
+def enrich_logs_with_context(logs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Enriches player gamelogs with season-dynamic opp_def_mult (when 1.0),
+    opponent back-to-back flag (opp_is_b2b), and pace_up delta (opp_pace - team_pace).
+    """
+    by_season: Dict[Any, List[Dict[str, Any]]] = {}
+    for p in logs:
+        by_season.setdefault(p.get("season", 2026), []).append(p)
+
+    season_team_dates: Dict[Any, Dict[str, set]] = {}
+    season_opp_mults: Dict[Any, Dict[str, float]] = {}
+    season_team_pace: Dict[Any, Dict[str, float]] = {}
+    for s_key, s_logs in by_season.items():
+        t_dates: Dict[str, set] = {}
+        acc_opp: Dict[str, List[float]] = {}
+        acc_team_pts: Dict[str, List[float]] = {}
+        for p in s_logs:
+            tm = p.get("team", "")
+            games = p.get("all_games", [])
+            if not games:
+                continue
+            avg_pts = sum(float(g["pts"]) for g in games) / len(games)
+            for g in games:
+                dt = g.get("et_date", "")
+                if tm and dt:
+                    t_dates.setdefault(tm, set()).add(dt)
+                opp = g.get("opp_abbr", "")
+                if opp and avg_pts >= 1.0:
+                    b = acc_opp.setdefault(opp, [0.0, 0.0])
+                    b[0] += float(g["pts"])
+                    b[1] += avg_pts
+                if tm and avg_pts >= 1.0:
+                    bt = acc_team_pts.setdefault(tm, [0.0, 0.0])
+                    bt[0] += float(g["pts"])
+                    bt[1] += avg_pts
+        season_team_dates[s_key] = t_dates
+        season_opp_mults[s_key] = {
+            opp: round(max(0.90, min(1.10, (sa + 1200.0) / (se + 1200.0))), 4)
+            for opp, (sa, se) in acc_opp.items()
+        }
+        season_team_pace[s_key] = {
+            tm: max(0.90, min(1.10, (sa + 1200.0) / (se + 1200.0)))
+            for tm, (sa, se) in acc_team_pts.items()
+        }
+
+    out: List[Dict[str, Any]] = []
+    for p in logs:
+        s_key = p.get("season", 2026)
+        tm = p.get("team", "")
+        t_dates = season_team_dates.get(s_key, {})
+        mults = season_opp_mults.get(s_key, {})
+        paces = season_team_pace.get(s_key, {})
+        new_games = []
+        for g in p.get("all_games", []):
+            gc = dict(g)
+            opp = gc.get("opp_abbr", "")
+            dt_str = gc.get("et_date", "")
+            if float(gc.get("opp_def_mult", 1.0)) == 1.0 and opp in mults:
+                gc["opp_def_mult"] = mults[opp]
+            opp_b2b = 0.0
+            if opp and dt_str:
+                try:
+                    prev_d = (datetime.strptime(dt_str, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+                    if prev_d in t_dates.get(opp, set()):
+                        opp_b2b = 1.0
+                except Exception:
+                    pass
+            gc["opp_is_b2b"] = opp_b2b
+            gc["pace_up"] = paces.get(opp, 1.0) - paces.get(tm, 1.0)
+            new_games.append(gc)
+        pc = dict(p)
+        pc["all_games"] = new_games
+        out.append(pc)
+    return out
+
+
+def _compute_3p_regression_signal(history: List[Dict[str, Any]], stat_name: str) -> float:
+    """Positive/negative 3PT shooting variance regression signal strictly from prior games."""
+    s_tpa = sum(float(g.get("tpa", 0.0)) for g in history)
+    l5_tpa = sum(float(g.get("tpa", 0.0)) for g in history[-5:])
+    if s_tpa < 15.0 or l5_tpa < 5.0:
+        return 0.0
+    s_tpm = sum(float(g.get("tpm", 0.0)) for g in history)
+    l5_tpm = sum(float(g.get("tpm", 0.0)) for g in history[-5:])
+    reg_3p = (s_tpm / s_tpa - l5_tpm / l5_tpa) * (l5_tpa / 5.0)
+    if stat_name in ("Points", "Pts+Rebs+Asts", "Pts+Rebs", "Pts+Asts"):
+        return 3.0 * reg_3p
+    if stat_name == "3-PT Made":
+        return reg_3p
+    return 0.0
+
+
 def train_minutes_and_stat_models(
     player_logs: List[Dict[str, Any]],
     historical_logs: Optional[List[Dict[str, Any]]] = None,
@@ -1526,7 +1894,7 @@ def train_minutes_and_stat_models(
     1) Minutes prediction model
     2) Per-stat projection models for Points, Rebounds, Assists, PRA, 3-PT Made
     """
-    all_training_logs = (historical_logs or []) + player_logs
+    all_training_logs = enrich_logs_with_context((historical_logs or []) + player_logs)
     min_X: List[List[float]] = []
     min_y: List[float] = []
 
@@ -1536,6 +1904,9 @@ def train_minutes_and_stat_models(
         ("Assists", "ast", 2.8),
         ("Pts+Rebs+Asts", "pra", 14.0),
         ("3-PT Made", "tpm", 1.2),
+        ("Pts+Rebs", "pr", 11.5),
+        ("Pts+Asts", "pa", 10.5),
+        ("Rebs+Asts", "ra", 6.5),
     ]
     stat_X: Dict[str, List[List[float]]] = {s[0]: [] for s in stat_fields}
     stat_y: Dict[str, List[float]] = {s[0]: [] for s in stat_fields}
@@ -1564,6 +1935,12 @@ def train_minutes_and_stat_models(
             min_y.append(float(target["min"]))
 
     min_weights = fit_ridge_regression(min_X, min_y, alpha=25.0)
+    min_gbdt = None
+    if len(min_X) >= 2000:
+        min_res = [y - predict_ridge(min_weights, x, y) for x, y in zip(min_X, min_y)]
+        min_gbdt = HistGBDTRegressor(
+            n_trees=25, lr=0.06, reg_lambda=max(80.0, 0.02 * len(min_X)), min_child_weight=max(60, len(min_X) // 40)
+        ).fit(min_X, min_res)
 
     # Second pass: collect per-stat training samples using minutes model predictions
     for p_entry in all_training_logs:
@@ -1580,11 +1957,17 @@ def train_minutes_and_stat_models(
             t_date = target.get("et_date", "")
             m_feats, m_fb = _build_minutes_features(history, is_h, is_b, t_date)
             is_3in4, road_trip_norm = m_feats[7], m_feats[8]
-            exp_min = max(8.0, min(42.0, predict_ridge(min_weights, m_feats, m_fb)))
+            raw_min = predict_ridge(min_weights, m_feats, m_fb)
+            if min_gbdt is not None:
+                raw_min += 0.85 * min_gbdt.predict_one(m_feats)
+            exp_min = max(8.0, min(42.0, raw_min))
             hist_min_sum = max(10.0, sum(g["min"] for g in history))
             l10_hist = history[-10:]
             l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
             opp_abbr = target.get("opp_abbr", "")
+            s_usg = sum(float(g.get("usg", 20.0)) for g in history) / len(history)
+            l5_usg = sum(float(g.get("usg", 20.0)) for g in history[-5:]) / min(5, len(history))
+            usg_delta = (l5_usg - s_usg) / 10.0
 
             for stat_name, field, min_thresh in stat_fields:
                 vals = [float(g[field]) for g in history]
@@ -1596,6 +1979,9 @@ def train_minutes_and_stat_models(
                 l5_mean = sum(vals[-5:]) / min(5, len(vals))
                 opp_mult = float(target.get("opp_def_mult", 1.0))
                 opp_arch_mult = float(s_def_arch.get((opp_abbr, p_arch, field), 1.0))
+                opp_b2b = float(target.get("opp_is_b2b", 0.0))
+                pace_up = float(target.get("pace_up", 0.0)) * mean_val
+                reg_3p = _compute_3p_regression_signal(history, stat_name)
 
                 s_feats = [
                     1.0,
@@ -1608,21 +1994,40 @@ def train_minutes_and_stat_models(
                     road_trip_norm,
                     (opp_mult - 1.0) * mean_val,
                     (opp_arch_mult - 1.0) * mean_val,
+                    usg_delta * mean_val,
+                    opp_b2b,
+                    pace_up,
+                    reg_3p,
                 ]
                 stat_X[stat_name].append(s_feats)
                 stat_y[stat_name].append(float(target[field]))
 
     stat_weights = {
-        s_name: fit_ridge_regression(stat_X[s_name], stat_y[s_name], alpha=35.0)
+        s_name: fit_ridge_regression(stat_X[s_name], stat_y[s_name], alpha=20.0)
         for s_name, _, _ in stat_fields
     }
+    stat_gbdt: Dict[str, Optional[HistGBDTRegressor]] = {}
+    for s_name, _, _ in stat_fields:
+        X_s = stat_X[s_name]
+        y_s = stat_y[s_name]
+        n_s = len(X_s)
+        if n_s < 2000:
+            continue
+        w_s = stat_weights[s_name]
+        res_s = [y - predict_ridge(w_s, x, y) for x, y in zip(X_s, y_s)]
+        stat_gbdt[s_name] = HistGBDTRegressor(
+            n_trees=25, lr=0.06, reg_lambda=max(80.0, 0.02 * n_s), min_child_weight=max(60, n_s // 40)
+        ).fit(X_s, res_s)
+
     live_arch_logs = player_logs + [g for g in (historical_logs or []) if g.get("season") == 2026]
     def_arch_table = compute_defense_vs_archetype_table(live_arch_logs if live_arch_logs else all_training_logs)
 
     return {
         "minutes_weights": min_weights,
+        "minutes_gbdt": min_gbdt,
         "minutes_samples": len(min_y),
         "stat_weights": stat_weights,
+        "stat_gbdt": stat_gbdt,
         "def_arch_table": def_arch_table,
     }
 
@@ -1635,20 +2040,27 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
       first 60% of observations, tested out-of-sample on final 40%)
     Also compares linear shrinkage lambda* vs. Isotonic Regression (PAVA) calibration.
     """
-    cv_map = {"Points": 0.21, "Rebounds": 0.28, "Assists": 0.30, "Pts+Rebs+Asts": 0.17, "3-PT Made": 0.39}
+    cv_map = {
+        "Points": 0.21, "Rebounds": 0.28, "Assists": 0.30, "Pts+Rebs+Asts": 0.17,
+        "3-PT Made": 0.39, "Pts+Rebs": 0.19, "Pts+Asts": 0.20, "Rebs+Asts": 0.25,
+    }
     stat_fields = [
         ("Points", "pts", 8.0),
         ("Rebounds", "reb", 3.5),
         ("Assists", "ast", 2.8),
         ("Pts+Rebs+Asts", "pra", 14.0),
         ("3-PT Made", "tpm", 1.2),
+        ("Pts+Rebs", "pr", 11.5),
+        ("Pts+Asts", "pa", 10.5),
+        ("Rebs+Asts", "ra", 6.5),
     ]
 
-    def_arch_table = compute_defense_vs_archetype_table(player_logs)
+    enriched_logs = enrich_logs_with_context(player_logs)
+    def_arch_table = compute_defense_vs_archetype_table(enriched_logs)
 
     # Collect chronological observations sorted by game_num / et_date
     obs_list: List[Dict[str, Any]] = []
-    for p_entry in player_logs:
+    for p_entry in enriched_logs:
         games = p_entry.get("all_games", [])
         if len(games) < 6:
             continue
@@ -1708,18 +2120,30 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
     min_X_tr = [o["m_feats"] for o in train_obs]
     min_y_tr = [float(o["target"]["min"]) for o in train_obs]
     min_w_tr = fit_ridge_regression(min_X_tr, min_y_tr, alpha=25.0)
+    min_gbdt_tr = None
+    if len(min_X_tr) >= 2000:
+        min_res_tr = [y - predict_ridge(min_w_tr, x, y) for x, y in zip(min_X_tr, min_y_tr)]
+        min_gbdt_tr = HistGBDTRegressor(
+            n_trees=25, lr=0.06, reg_lambda=max(80.0, 0.02 * len(min_X_tr)), min_child_weight=max(60, len(min_X_tr) // 40)
+        ).fit(min_X_tr, min_res_tr)
 
     stat_X_tr: Dict[str, List[List[float]]] = {s[0]: [] for s in stat_fields}
     stat_y_tr: Dict[str, List[float]] = {s[0]: [] for s in stat_fields}
     for o in train_obs:
         history = o["history"]
         target = o["target"]
-        exp_min = max(8.0, min(42.0, predict_ridge(min_w_tr, o["m_feats"], o["m_fb"])))
+        raw_min = predict_ridge(min_w_tr, o["m_feats"], o["m_fb"])
+        if min_gbdt_tr is not None:
+            raw_min += 0.85 * min_gbdt_tr.predict_one(o["m_feats"])
+        exp_min = max(8.0, min(42.0, raw_min))
         is_3in4, road_trip_norm = o["m_feats"][7], o["m_feats"][8]
         hist_min_sum = max(10.0, sum(g["min"] for g in history))
         l10_hist = history[-10:]
         l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
         opp_abbr = target.get("opp_abbr", "")
+        s_usg = sum(float(g.get("usg", 20.0)) for g in history) / len(history)
+        l5_usg = sum(float(g.get("usg", 20.0)) for g in history[-5:]) / min(5, len(history))
+        usg_delta = (l5_usg - s_usg) / 10.0
         for s_name, field, min_thresh in stat_fields:
             vals = [float(g[field]) for g in history]
             mean_val = sum(vals) / len(vals)
@@ -1730,27 +2154,50 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             l5_mean = sum(vals[-5:]) / min(5, len(vals))
             opp_mult = float(target.get("opp_def_mult", 1.0))
             opp_arch_mult = float(def_arch_table.get((opp_abbr, o["arch"], field), 1.0))
+            opp_b2b = float(target.get("opp_is_b2b", 0.0))
+            pace_up = float(target.get("pace_up", 0.0)) * mean_val
+            reg_3p = _compute_3p_regression_signal(history, s_name)
+
             stat_X_tr[s_name].append([
                 1.0, exp_min * s_rate, exp_min * l10_rate, l5_mean,
                 target.get("is_home", 0.5), target.get("is_b2b", 0.0),
                 is_3in4, road_trip_norm,
-                (opp_mult - 1.0) * mean_val, (opp_arch_mult - 1.0) * mean_val
+                (opp_mult - 1.0) * mean_val, (opp_arch_mult - 1.0) * mean_val,
+                usg_delta * mean_val, opp_b2b, pace_up, reg_3p,
             ])
             stat_y_tr[s_name].append(float(target[field]))
 
-    stat_w_tr = {s[0]: fit_ridge_regression(stat_X_tr[s[0]], stat_y_tr[s[0]], alpha=35.0) for s in stat_fields}
+    stat_w_tr = {s[0]: fit_ridge_regression(stat_X_tr[s[0]], stat_y_tr[s[0]], alpha=20.0) for s in stat_fields}
+    stat_gbdt_tr: Dict[str, Optional[HistGBDTRegressor]] = {}
+    for s_name, _, _ in stat_fields:
+        X_s = stat_X_tr[s_name]
+        y_s = stat_y_tr[s_name]
+        n_s = len(X_s)
+        if n_s < 2000:
+            continue
+        w_s = stat_w_tr[s_name]
+        res_s = [y - predict_ridge(w_s, x, y) for x, y in zip(X_s, y_s)]
+        stat_gbdt_tr[s_name] = HistGBDTRegressor(
+            n_trees=25, lr=0.06, reg_lambda=max(80.0, 0.02 * n_s), min_child_weight=max(60, n_s // 40)
+        ).fit(X_s, res_s)
 
     # Evaluate strictly out-of-sample on test_obs (final 40% chronologically)
     raw_records: List[Dict[str, Any]] = []
     for o in test_obs:
         history = o["history"]
         target = o["target"]
-        exp_min = max(8.0, min(42.0, predict_ridge(min_w_tr, o["m_feats"], o["m_fb"])))
+        raw_min = predict_ridge(min_w_tr, o["m_feats"], o["m_fb"])
+        if min_gbdt_tr is not None:
+            raw_min += 0.85 * min_gbdt_tr.predict_one(o["m_feats"])
+        exp_min = max(8.0, min(42.0, raw_min))
         is_3in4, road_trip_norm = o["m_feats"][7], o["m_feats"][8]
         hist_min_sum = max(10.0, sum(g["min"] for g in history))
         l10_hist = history[-10:]
         l10_min_sum = max(5.0, sum(g["min"] for g in l10_hist))
         opp_abbr = target.get("opp_abbr", "")
+        s_usg = sum(float(g.get("usg", 20.0)) for g in history) / len(history)
+        l5_usg = sum(float(g.get("usg", 20.0)) for g in history[-5:]) / min(5, len(history))
+        usg_delta = (l5_usg - s_usg) / 10.0
 
         for stat_name, field, min_thresh in stat_fields:
             vals = [float(g[field]) for g in history]
@@ -1770,23 +2217,30 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
             opp_arch_mult = float(def_arch_table.get((opp_abbr, o["arch"], field), 1.0))
 
             baseline_proj = round(0.65 * (o["simple_exp_min"] * s_rate) + 0.35 * l5_mean, 2)
+            opp_b2b = float(target.get("opp_is_b2b", 0.0))
+            pace_up = float(target.get("pace_up", 0.0)) * mean_val
+            reg_3p = _compute_3p_regression_signal(history, stat_name)
             ml_feats = [
                 1.0, exp_min * s_rate, exp_min * l10_rate, l5_mean,
                 target.get("is_home", 0.5), target.get("is_b2b", 0.0),
                 is_3in4, road_trip_norm,
-                (opp_mult - 1.0) * mean_val, (opp_arch_mult - 1.0) * mean_val
+                (opp_mult - 1.0) * mean_val, (opp_arch_mult - 1.0) * mean_val,
+                usg_delta * mean_val, opp_b2b, pace_up, reg_3p,
             ]
-            ml_proj = max(0.2, round(predict_ridge(stat_w_tr.get(stat_name), ml_feats, baseline_proj), 2))
+            raw_ml_proj = predict_ridge(stat_w_tr.get(stat_name), ml_feats, baseline_proj)
+            if stat_name in stat_gbdt_tr and stat_gbdt_tr[stat_name] is not None:
+                raw_ml_proj += 0.85 * stat_gbdt_tr[stat_name].predict_one(ml_feats)
+            ml_proj = max(0.2, round(raw_ml_proj, 2))
 
             emp_var = sum((x - mean_val) ** 2 for x in vals) / max(1, len(vals) - 1)
-            std_dev = 0.55 * math.sqrt(emp_var) + 0.45 * max(0.85, ml_proj * cv_map[stat_name])
+            std_dev = 0.40 * math.sqrt(emp_var) + 0.60 * max(0.85, ml_proj * cv_map[stat_name])
 
             dist_over, dist_label = compute_stat_specific_over_prob(stat_name, line, ml_proj, std_dev, o["tpa_avg"])
             base_dist_over, _ = compute_stat_specific_over_prob(stat_name, line, baseline_proj, std_dev, o["tpa_avg"])
 
             hits_hist = sum(1 for x in vals if x > line)
-            emp_over = (hits_hist + 1.5) / (len(vals) + 3.0)
-            raw_over = 0.65 * dist_over + 0.35 * emp_over
+            emp_over = (hits_hist + 2.5) / (len(vals) + 5.0)
+            raw_over = 0.80 * dist_over + 0.20 * emp_over
             base_raw_over = 0.65 * base_dist_over + 0.35 * emp_over
 
             outcome_over = 1.0 if actual_val > line else 0.0
@@ -1845,7 +2299,7 @@ def run_walk_forward_backtest(player_logs: List[Dict[str, Any]]) -> Dict[str, An
         sum((apply_isotonic_knots(r["raw_over"], iso_knots) - r["outcome_over"]) ** 2 for r in cal_eval) / len(cal_eval)
         if iso_knots else 999.0
     )
-    use_isotonic = bool(iso_knots and iso_eval_brier < lin_eval_brier)
+    use_isotonic = bool(iso_knots and iso_eval_brier < (lin_eval_brier - 0.003))
 
     ml_mae = round(sum(abs(r["proj"] - r["actual"]) for r in cal_eval) / len(cal_eval), 3)
     baseline_mae = round(sum(abs(r["baseline_proj"] - r["actual"]) for r in cal_eval) / len(cal_eval), 3)
@@ -2157,7 +2611,7 @@ def update_predictions_ledger(
         "brier_score": brier,
         "flat_roi_pct": roi,
         "top5_slip_summary": t5_summary,
-        "entries": sorted(entries.values(), key=lambda x: (x.get("date", ""), x.get("edge_pct") or 0.0), reverse=True)[:1500],
+        "entries": sorted(entries.values(), key=lambda x: (x.get("date", ""), x.get("edge_pct") or 0.0), reverse=True)[:25000],
     }
 
     try:
@@ -2332,7 +2786,9 @@ def score_slate_with_prizepicks(
             tuned_stat_mults = {}
 
     min_weights = ml_models.get("minutes_weights")
+    min_gbdt = ml_models.get("minutes_gbdt")
     stat_weights = ml_models.get("stat_weights") or {}
+    stat_gbdt = ml_models.get("stat_gbdt") or {}
     def_arch_table = ml_models.get("def_arch_table") or {}
 
     game_by_team: Dict[str, Dict[str, Any]] = {}
@@ -2472,7 +2928,7 @@ def score_slate_with_prizepicks(
             })
             continue
 
-        # Back-to-back check against player's last ESPN game date
+        # Back-to-back check for player AND opponent (rest advantage)
         is_b2b = 0.0
         last_gd = p_info.get("last_game_et_date")
         if last_gd:
@@ -2481,6 +2937,15 @@ def score_slate_with_prizepicks(
                 d_prev = datetime.strptime(last_gd, "%Y-%m-%d")
                 if (d_cur - d_prev).days == 1:
                     is_b2b = 1.0
+            except Exception:
+                pass
+        opp_is_b2b = 0.0
+        opp_dates = team_game_dates.get(opp, [])
+        if opp_dates:
+            try:
+                prev_day = (datetime.strptime(date_str, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+                if prev_day in opp_dates:
+                    opp_is_b2b = 1.0
             except Exception:
                 pass
 
@@ -2520,7 +2985,16 @@ def score_slate_with_prizepicks(
             else:
                 ongoing_out_names.append(v["name"])
 
-        vacated_min_boost = min(1.5, round(vacated_min_boost, 2))
+        vacated_min_boost = min(2.0, round(vacated_min_boost, 2))
+        # Usage-weighted "Next Man Up" vacuum when a high-usage star is freshly OUT
+        vacated_usg_boost = 0.0
+        for v in team_out_entries:
+            v_key = normalize_player_key(v.get("name", ""))
+            v_info = logs_by_player_key.get(v_key)
+            if v_info and v_info.get("season_min", 0.0) >= 24.0 and v_info.get("usg", 0.0) >= 23.0 and v["name"] in fresh_out_names:
+                if p_info["usg"] >= 19.0 and p_info["season_min"] >= 20.0:
+                    vacated_usg_boost += 0.12 * (float(v_info["usg"]) - 18.0) / 10.0
+        vacated_usg_boost = min(0.25, vacated_usg_boost)
 
         env_notes = []
         if fresh_out_names:
@@ -2529,6 +3003,8 @@ def score_slate_with_prizepicks(
             env_notes.append(f"Ongoing Out (baked in): {', '.join(ongoing_out_names[:2])}")
         if is_b2b:
             env_notes.append("B2B")
+        if opp_is_b2b:
+            env_notes.append("Opp B2B")
         if abs(opp_def_mult - 1.0) >= 0.015:
             env_notes.append(f"Opp Def {opp_def_mult:.2f}x")
         all_games = p_info["all_games"]
@@ -2539,6 +3015,9 @@ def score_slate_with_prizepicks(
         season_min = float(p_info["season_min"])
         if sp_val >= 7.5 and season_min >= 28.0:
             blowout_mult = round(1.0 - min(0.05, 0.015 + 0.004 * (sp_val - 7.5)), 4)
+        elif sp_val <= 4.5 and season_min >= 28.0:
+            # Tight-spread rotation shortening: starters play slightly more in close games
+            blowout_mult = 1.022
         elif sp_val >= 9.0 and season_min < 22.0:
             blowout_mult = round(1.0 + min(0.05, 0.015 + 0.004 * (sp_val - 9.0)), 4)
         else:
@@ -2552,7 +3031,10 @@ def score_slate_with_prizepicks(
             env_notes.append(f"Blowout {blowout_mult:.2f}x")
         dynamic_inj_note = " • ".join(env_notes) if env_notes else "Full Rotation"
 
-        base_ml_min = max(8.0, min(40.0, predict_ridge(min_weights, m_feats, m_fb)))
+        raw_ml_min = predict_ridge(min_weights, m_feats, m_fb)
+        if min_gbdt is not None:
+            raw_ml_min += 0.85 * min_gbdt.predict_one(m_feats)
+        base_ml_min = max(8.0, min(40.0, raw_ml_min))
         exp_min = round(min(39.0, (base_ml_min + vacated_min_boost) * blowout_mult), 1)
 
         avg_key, l10_key, raw_field, cv = stat_meta
@@ -2574,11 +3056,23 @@ def score_slate_with_prizepicks(
 
         p_arch = _player_archetype_from_games(p_info["pos"], all_games)
         opp_arch_mult = float(def_arch_table.get((opp, p_arch, raw_field), 1.0))
+        s_usg = sum(float(gm.get("usg", 20.0)) for gm in all_games) / max(1, len(all_games))
+        l5_usg = sum(float(gm.get("usg", 20.0)) for gm in all_games[-5:]) / max(1, min(5, len(all_games)))
+        usg_delta = (l5_usg - s_usg) / 10.0
+
         arch_tag = ARCHETYPE_NAMES[p_arch]
         if abs(opp_arch_mult - 1.0) >= 0.02:
             arch_tag = f"{arch_tag} (Opp Arch {opp_arch_mult:.2f}x)"
 
-        fallback_proj = (0.65 * (exp_min * rate_per_min) + 0.35 * l5_avg) * opp_def_mult * opp_arch_mult * pace_mult
+        pace_up_val = 0.0
+        if team in team_standings and opp in team_standings:
+            t_tot_p = float(team_standings[team].get("avg_total") or 224.5)
+            o_tot_p = float(team_standings[opp].get("avg_total") or 224.5)
+            pace_up_val = max(-0.08, min(0.08, (o_tot_p - t_tot_p) / 224.5))
+        reg_3p_val = _compute_3p_regression_signal(all_games, stat_name)
+        eff_usg_delta = usg_delta + vacated_usg_boost
+
+        fallback_proj = (0.80 * (exp_min * rate_per_min) + 0.20 * l5_avg) * opp_def_mult * opp_arch_mult * pace_mult
         if stat_name in stat_weights and stat_weights[stat_name]:
             ml_feats = [
                 1.0,
@@ -2591,15 +3085,21 @@ def score_slate_with_prizepicks(
                 road_trip_norm,
                 (opp_def_mult - 1.0) * season_avg,
                 (opp_arch_mult - 1.0) * season_avg,
+                eff_usg_delta * season_avg,
+                opp_is_b2b,
+                pace_up_val * season_avg,
+                reg_3p_val,
             ]
             raw_ml_proj = predict_ridge(stat_weights[stat_name], ml_feats, fallback_proj)
+            if stat_name in stat_gbdt and stat_gbdt[stat_name] is not None:
+                raw_ml_proj += 0.85 * stat_gbdt[stat_name].predict_one(ml_feats)
             proj_val = round(max(0.2, raw_ml_proj * pace_mult), 1)
         else:
             proj_val = round(max(0.2, fallback_proj), 1)
 
         l10_mean = sum(l10_arr) / max(1, len(l10_arr))
         emp_var = sum((x - l10_mean) ** 2 for x in l10_arr) / max(1, len(l10_arr) - 1)
-        std_dev = round(0.55 * math.sqrt(emp_var) + 0.45 * max(0.85, proj_val * cv), 2)
+        std_dev = round(0.40 * math.sqrt(emp_var) + 0.60 * max(0.85, proj_val * cv), 2)
 
         books = books_by_prop.get((p_key, stat_name))
         mkt = compute_verified_market(books, pp_line, std_dev)
@@ -2609,36 +3109,26 @@ def score_slate_with_prizepicks(
         l10_hits = sum(1 for x in l10_arr if x > pp_line)
         l10_misses = sum(1 for x in l10_arr if x < pp_line)
         non_push = max(1, l10_hits + l10_misses)
-        emp_over = (l10_hits + 1.5) / (non_push + 3.0)
+        emp_over = (l10_hits + 2.5) / (non_push + 5.0)
 
         if mkt["has_market_odds"] and mkt["devig_over"] is not None:
             disc_val = float(mkt["discrepancy"] or 0.0)
             if abs(disc_val) >= 0.5:
-                raw_over = 0.55 * mkt["devig_over"] + 0.30 * dist_over + 0.15 * emp_over
+                # Real-world ledger (n=414): betting WITH >=0.5 sportsbook discrepancy hits 57.0% (+8.8% ROI),
+                # while betting AGAINST the book hits 40.0% (-23.6% ROI).
+                raw_over = 0.78 * mkt["devig_over"] + 0.17 * dist_over + 0.05 * emp_over
             else:
-                raw_over = 0.45 * mkt["devig_over"] + 0.35 * dist_over + 0.20 * emp_over
+                raw_over = 0.55 * mkt["devig_over"] + 0.35 * dist_over + 0.10 * emp_over
         else:
-            raw_over = 0.65 * dist_over + 0.35 * emp_over
+            raw_over = 0.80 * dist_over + 0.20 * emp_over
 
-        # Empirical PrizePicks ledger calibration guards (1,080+ graded props):
-        # 1) Dampen book-disagreeing picks (44.0% historical hit rate)
-        # 2) Dampen extreme unconfirmed model-vs-line gaps (39.3% MORE >= 4.0, 40.9% LESS >= 2.5)
-        # 3) Slightly reward sweet-spot LESS [0.3, 2.0] on core stats (62.3% historical hit rate)
-        model_diff = proj_val - pp_line
+        # Suppress picks that still oppose a >= 0.5 sportsbook line discrepancy (40.0% historical HR)
         tentative_more = raw_over >= 0.50
-        book_diff_side = 0.0
         if mkt["has_market_odds"] and mkt["consensus_line"] is not None:
             bl_val = float(mkt["consensus_line"])
             book_diff_side = (bl_val - pp_line) if tentative_more else (pp_line - bl_val)
             if book_diff_side <= -0.5:
-                raw_over = 0.50 + 0.40 * (raw_over - 0.50)
-
-        if tentative_more and model_diff >= 3.5 and book_diff_side < 0.5:
-            raw_over = 0.50 + 0.35 * (raw_over - 0.50)
-        elif (not tentative_more) and (-model_diff) >= 2.5 and book_diff_side < 0.5:
-            raw_over = 0.50 + 0.45 * (raw_over - 0.50)
-        elif (not tentative_more) and (0.3 <= (-model_diff) <= 2.0) and stat_name not in ("3-PT Made", "Pts+Asts"):
-            raw_over = 0.50 + 1.15 * (raw_over - 0.50)
+                raw_over = 0.50 + 0.20 * (raw_over - 0.50)
         stat_mult = float(tuned_stat_mults.get(stat_name, 1.0))
         stat_prior_mult = 0.70 if stat_name == "3-PT Made" else (0.80 if stat_name == "Pts+Asts" else 1.0)
         eff_lambda = round(lambda_star * 0.85 * stat_mult * stat_prior_mult, 3)
@@ -2744,21 +3234,18 @@ def score_slate_with_prizepicks(
         if has_mkt and book_line is not None:
             book_diff_s = (float(book_line) - pp_line) if side == "MORE" else (pp_line - float(book_line))
 
-        if st in ("3-PT Made", "Pts+Asts") and not (has_mkt and book_diff_s >= 0.5 and edge_v >= 2.0):
-            tier = 0
-        elif has_mkt and book_diff_s <= -0.5:
-            tier = 0
-        elif side == "MORE" and side_diff >= 3.5 and book_diff_s < 0.5:
-            tier = 0
-        elif side == "LESS" and side_diff >= 2.5 and book_diff_s < 0.5:
+        hit_p = float(p.get("hit_prob") or 0.5)
+        if has_mkt and book_diff_s <= -0.5:
             tier = 0
         elif edge_v <= 0:
             tier = 0
-        elif (has_mkt and book_diff_s >= 0.5) or (side == "LESS" and 0.3 <= side_diff <= 2.0):
+        elif has_mkt and book_diff_s >= 0.5:
+            # Market-Verified +EV discrepancy (57.0% - 58.4% historical HR)
             tier = 3
-        elif has_mkt or (side == "MORE" and 1.0 <= side_diff <= 3.0):
+        elif hit_p >= 0.57:
+            # High-confidence model edge (54.8% - 58.3% historical HR)
             tier = 2
-        elif z_val >= 0.40:
+        elif edge_v >= 1.5:
             tier = 1
         else:
             tier = 0

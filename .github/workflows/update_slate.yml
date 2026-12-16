@@ -36,6 +36,14 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Refresh current-season historical_boxscores.json.gz daily (6 AM ET)
+        run: |
+          ET_HOUR=$(TZ=America/New_York date '+%H')
+          ET_MIN=$(TZ=America/New_York date '+%M')
+          if [ "$ET_HOUR" = "06" ] && [ "$ET_MIN" -lt 30 ]; then
+            python3 scrape_historical_boxscores.py
+          fi
+
       - name: Generate live_slate.json for Today and Tomorrow ET
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
@@ -54,6 +62,7 @@ jobs:
           [ -f predictions_ledger.json ] && git add predictions_ledger.json
           [ -f odds_cache.json ] && git add odds_cache.json
           [ -f model_params.json ] && git add model_params.json
+          [ -f historical_boxscores.json.gz ] && git add historical_boxscores.json.gz
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else

@@ -206,11 +206,13 @@ def scrape_seasons(seasons: List[int], out_path: str = DEFAULT_OUT_PATH, resume:
             existing_entries = {}
 
     players = fetch_all_nba_rosters()
+    current_season = max(seasons) if seasons else 2026
     tasks: List[Tuple[Dict[str, str], int]] = []
     for p in players:
         for s in seasons:
-            key = f"{p['athlete_id']}::{s}"
-            if key not in existing_entries:
+            key = f"espn_{p['athlete_id']}::{s}"
+            alt_key = f"{p['athlete_id']}::{s}"
+            if s == current_season or (key not in existing_entries and alt_key not in existing_entries):
                 tasks.append((p, s))
 
     print(f"[Historical Scraper] {len(players)} active NBA players found; {len(tasks)} player-season pairs to fetch across seasons {seasons}...")
