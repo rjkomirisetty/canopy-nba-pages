@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "canopy_nba_engine.py"
+      - "agents/**"
       - ".github/workflows/update_slate.yml"
 
 permissions:
@@ -36,23 +37,29 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Refresh current-season historical_boxscores.json.gz daily (6 AM ET)
+      - name: Refresh current-season historical_boxscores.json.gz & NBA tracking daily (6 AM ET)
         run: |
           ET_HOUR=$(TZ=America/New_York date '+%H')
           ET_MIN=$(TZ=America/New_York date '+%M')
           if [ "$ET_HOUR" = "06" ] && [ "$ET_MIN" -lt 30 ]; then
             python3 scrape_historical_boxscores.py
+            python3 scrape_nba_tracking.py || true
           fi
 
       - name: Generate live_slate.json for Today and Tomorrow ET
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           FORCE_FLAG=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "push" ]; then
             FORCE_FLAG="--force-odds"
           fi
           python3 canopy_nba_engine.py --include-tomorrow $FORCE_FLAG --output live_slate.json
+
+      - name: Run Sentinel health check
+        run: |
+          python3 -m agents.orchestrator --health || true
 
       - name: Commit and push updated live_slate.json, ledger, and odds cache if changed
         run: |
@@ -63,6 +70,8 @@ jobs:
           [ -f odds_cache.json ] && git add odds_cache.json
           [ -f model_params.json ] && git add model_params.json
           [ -f historical_boxscores.json.gz ] && git add historical_boxscores.json.gz
+          [ -f tracking_stats.json.gz ] && git add tracking_stats.json.gz
+          [ -f tracking_priors.json.gz ] && git add tracking_priors.json.gz
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
