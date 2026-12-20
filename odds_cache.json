@@ -11293,11 +11293,11 @@
   },
   "_quota": {
     "date": "2026-12-20",
-    "spent_today": 30,
-    "daily_budget": 30,
-    "remaining": 64,
+    "spent_today": 45,
+    "daily_budget": 45,
+    "remaining": 49,
     "markets_per_game": 3,
-    "updated_at_utc": "2026-12-20T12:51:17Z"
+    "updated_at_utc": "2026-12-20T21:32:25Z"
   },
   "2026-12-11": {
     "fetched_ts": 1797036959.019479,
@@ -67381,8 +67381,8 @@
     }
   },
   "2026-12-20": {
-    "fetched_ts": 1797771077.266218,
-    "fetched_at_utc": "2026-12-20T12:51:17Z",
+    "fetched_ts": 1797802345.54503,
+    "fetched_at_utc": "2026-12-20T21:32:25Z",
     "fetched_games": [
       "WSH @ BKN",
       "HOU @ TOR",
@@ -67399,11 +67399,11 @@
       "WSH @ BKN": 1797771077.266218,
       "HOU @ TOR": 1797771077.266218,
       "PHX @ MEM": 1797771077.266218,
-      "UTAH @ CLE": 1797771077.266218,
-      "SAC @ MIA": 1797771077.266218,
-      "OKC @ ATL": 1797771077.266218,
-      "SA @ NO": 1797771077.266218,
-      "DET @ BOS": 1797771077.266218,
+      "UTAH @ CLE": 1797802345.54503,
+      "SAC @ MIA": 1797802345.54503,
+      "OKC @ ATL": 1797802345.54503,
+      "SA @ NO": 1797802345.54503,
+      "DET @ BOS": 1797802345.54503,
       "GS @ MIL": 1797771077.266218,
       "IND @ LAC": 1797771077.266218
     },
@@ -70197,9 +70197,9 @@
       },
       "evan mobley::Assists": {
         "FanDuel": {
-          "line": 2.5,
-          "over": -180,
-          "under": 134
+          "line": 3.5,
+          "over": 126,
+          "under": -162
         },
         "BetOnline.ag": {
           "line": 3.5,
@@ -70208,52 +70208,62 @@
         },
         "BetRivers": {
           "line": 3.5,
-          "over": 130,
+          "over": 128,
           "under": -177
         },
         "DraftKings": {
           "line": 3.5,
-          "over": 118,
-          "under": -156
+          "over": 123,
+          "under": -163
         },
         "Bovada": {
           "line": 2.5,
-          "over": 120,
-          "under": -160
+          "over": 125,
+          "under": -165
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 105,
+          "under": -145
         }
       },
       "james harden::Assists": {
         "FanDuel": {
           "line": 6.5,
-          "over": -125,
-          "under": -106
+          "over": -136,
+          "under": 106
         },
         "BetOnline.ag": {
           "line": 6.5,
-          "over": -128,
-          "under": -101
+          "over": -141,
+          "under": 109
         },
         "BetRivers": {
           "line": 6.5,
-          "over": -130,
-          "under": -104
+          "over": -150,
+          "under": 110
         },
         "DraftKings": {
           "line": 6.5,
-          "over": -134,
-          "under": 102
+          "over": -145,
+          "under": 110
         },
         "Bovada": {
           "line": 5.5,
-          "over": 130,
-          "under": -170
+          "over": 125,
+          "under": -165
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": -145,
+          "under": 105
         }
       },
       "donovan mitchell::Assists": {
         "FanDuel": {
           "line": 4.5,
-          "over": -118,
-          "under": -112
+          "over": -120,
+          "under": -104
         },
         "BetOnline.ag": {
           "line": 4.5,
@@ -70262,8 +70272,8 @@
         },
         "BetRivers": {
           "line": 4.5,
-          "over": -137,
-          "under": 102
+          "over": -129,
+          "under": -106
         },
         "DraftKings": {
           "line": 4.5,
@@ -70271,82 +70281,117 @@
           "under": -110
         },
         "Bovada": {
-          "line": 4.5,
+          "line": 3.5,
           "over": 165,
           "under": -220
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -125,
+          "under": -105
         }
       },
       "keyonte george::Assists": {
         "FanDuel": {
-          "line": 5.5,
-          "over": -158,
-          "under": 118
+          "line": 6.5,
+          "over": 114,
+          "under": -146
         },
         "BetOnline.ag": {
           "line": 6.5,
-          "over": 100,
-          "under": -130
+          "over": 109,
+          "under": -141
         },
         "BetRivers": {
-          "line": 5.5,
-          "over": -175,
-          "under": 128
+          "line": 6.5,
+          "over": -103,
+          "under": -134
         },
         "DraftKings": {
           "line": 6.5,
-          "over": -102,
-          "under": -130
+          "over": 104,
+          "under": -137
         },
         "Bovada": {
           "line": 5.5,
-          "over": 180,
-          "under": -245
+          "over": 185,
+          "under": -250
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": 105,
+          "under": -140
         }
       },
       "jusuf nurkic::Assists": {
         "FanDuel": {
           "line": 5.5,
-          "over": 126,
-          "under": -168
+          "over": 114,
+          "under": -146
         },
         "BetOnline.ag": {
           "line": 5.5,
-          "over": 132,
-          "under": -172
+          "over": 117,
+          "under": -152
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": 110,
+          "under": -150
+        },
+        "DraftKings": {
+          "line": 5.5,
+          "over": 113,
+          "under": -149
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -155,
+          "under": 115
+        },
+        "Bovada": {
+          "line": 4.5,
+          "over": 115,
+          "under": -150
         }
       },
       "evan mobley::Points": {
         "FanDuel": {
           "line": 16.5,
           "over": -104,
-          "under": -128
+          "under": -122
         },
         "BetOnline.ag": {
-          "line": 15.5,
-          "over": -127,
-          "under": -102
+          "line": 16.5,
+          "over": -106,
+          "under": -122
         },
         "BetRivers": {
-          "line": 15.5,
-          "over": -118,
-          "under": -114
+          "line": 17.5,
+          "over": 107,
+          "under": -143
         },
         "DraftKings": {
-          "line": 15.5,
-          "over": -120,
-          "under": -106
+          "line": 16.5,
+          "over": -102,
+          "under": -125
         },
         "Bovada": {
-          "line": 12.5,
-          "over": 210,
-          "under": -290
+          "line": 13.5,
+          "over": 190,
+          "under": -260
+        },
+        "BetMGM": {
+          "line": 16.5,
+          "over": -120,
+          "under": -110
         }
       },
       "peyton watson::Points": {
         "FanDuel": {
           "line": 9.5,
-          "over": -112,
-          "under": -118
+          "over": -111,
+          "under": -115
         },
         "BetOnline.ag": {
           "line": 9.5,
@@ -70355,128 +70400,158 @@
         },
         "BetRivers": {
           "line": 9.5,
-          "over": -106,
-          "under": -129
+          "over": -118,
+          "under": -115
         },
         "DraftKings": {
           "line": 9.5,
-          "over": -119,
-          "under": -107
+          "over": -113,
+          "under": -113
         },
         "Bovada": {
           "line": 7.5,
-          "over": 200,
-          "under": -275
+          "over": 205,
+          "under": -280
+        },
+        "BetMGM": {
+          "line": 10.5,
+          "over": 105,
+          "under": -145
         }
       },
       "jaxson hayes::Points": {
         "FanDuel": {
           "line": 7.5,
-          "over": -110,
-          "under": -120
+          "over": -104,
+          "under": -122
         },
         "BetOnline.ag": {
           "line": 7.5,
-          "over": -122,
-          "under": -106
+          "over": -102,
+          "under": -127
         },
         "DraftKings": {
           "line": 7.5,
-          "over": -134,
-          "under": 105
+          "over": -104,
+          "under": -123
         },
         "Bovada": {
-          "line": 6.5,
-          "over": 190,
-          "under": -260
+          "line": 5.5,
+          "over": 180,
+          "under": -245
+        },
+        "BetRivers": {
+          "line": 7.5,
+          "over": -120,
+          "under": -113
+        },
+        "BetMGM": {
+          "line": 7.5,
+          "over": -111,
+          "under": -120
         }
       },
       "sam merrill::Points": {
         "FanDuel": {
           "line": 9.5,
-          "over": -102,
-          "under": -130
+          "over": 100,
+          "under": -128
         },
         "BetOnline.ag": {
           "line": 9.5,
-          "over": -101,
-          "under": -128
+          "over": 100,
+          "under": -130
         },
         "BetRivers": {
           "line": 8.5,
-          "over": -139,
-          "under": 102
+          "over": -134,
+          "under": -103
         },
         "DraftKings": {
           "line": 9.5,
-          "over": -102,
-          "under": -125
+          "over": 101,
+          "under": -128
         },
         "Bovada": {
-          "line": 7.5,
-          "over": 170,
-          "under": -230
+          "line": 6.5,
+          "over": 180,
+          "under": -245
+        },
+        "BetMGM": {
+          "line": 9.5,
+          "over": -105,
+          "under": -125
         }
       },
       "jarrett allen::Points": {
         "FanDuel": {
           "line": 12.5,
-          "over": -108,
+          "over": -104,
           "under": -122
         },
         "BetOnline.ag": {
           "line": 12.5,
-          "over": -112,
-          "under": -115
+          "over": -106,
+          "under": -122
         },
         "BetRivers": {
           "line": 11.5,
-          "over": -130,
-          "under": -104
+          "over": -137,
+          "under": 102
         },
         "DraftKings": {
           "line": 12.5,
-          "over": -117,
-          "under": -109
+          "over": -101,
+          "under": -127
         },
         "Bovada": {
-          "line": 10.5,
-          "over": 180,
-          "under": -245
+          "line": 9.5,
+          "over": 170,
+          "under": -230
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -115,
+          "under": -115
         }
       },
       "james harden::Points": {
         "FanDuel": {
-          "line": 18.5,
-          "over": 100,
-          "under": -132
+          "line": 19.5,
+          "over": -104,
+          "under": -122
         },
         "BetOnline.ag": {
-          "line": 18.5,
-          "over": -103,
-          "under": -125
+          "line": 19.5,
+          "over": -109,
+          "under": -119
         },
         "BetRivers": {
           "line": 18.5,
-          "over": -113,
-          "under": -120
+          "over": -127,
+          "under": -107
         },
         "DraftKings": {
-          "line": 18.5,
-          "over": -109,
-          "under": -116
+          "line": 19.5,
+          "over": -108,
+          "under": -118
         },
         "Bovada": {
-          "line": 15.5,
-          "over": 175,
-          "under": -240
+          "line": 16.5,
+          "over": 210,
+          "under": -290
+        },
+        "BetMGM": {
+          "line": 19.5,
+          "over": -120,
+          "under": -110
         }
       },
       "keyonte george::Points": {
         "FanDuel": {
           "line": 19.5,
           "over": 100,
-          "under": -132
+          "under": -128
         },
         "BetOnline.ag": {
           "line": 19.5,
@@ -70485,35 +70560,40 @@
         },
         "BetRivers": {
           "line": 19.5,
-          "over": -122,
-          "under": -110
+          "over": -115,
+          "under": -117
         },
         "DraftKings": {
           "line": 19.5,
           "over": -102,
-          "under": -126
+          "under": -125
         },
         "Bovada": {
           "line": 15.5,
           "over": 180,
           "under": -245
+        },
+        "BetMGM": {
+          "line": 19.5,
+          "over": -105,
+          "under": -125
         }
       },
       "ace bailey::Points": {
         "FanDuel": {
           "line": 12.5,
-          "over": -118,
-          "under": -112
+          "over": -128,
+          "under": 100
         },
         "BetOnline.ag": {
           "line": 12.5,
-          "over": -122,
-          "under": -106
+          "over": -125,
+          "under": -103
         },
         "BetRivers": {
           "line": 12.5,
-          "over": -122,
-          "under": -110
+          "over": -118,
+          "under": -114
         },
         "DraftKings": {
           "line": 12.5,
@@ -70524,180 +70604,220 @@
           "line": 10.5,
           "over": 210,
           "under": -290
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -125,
+          "under": -105
         }
       },
       "jusuf nurkic::Points": {
         "FanDuel": {
           "line": 6.5,
-          "over": -125,
-          "under": -106
+          "over": -118,
+          "under": -108
         },
         "BetOnline.ag": {
-          "line": 7.5,
-          "over": -111,
-          "under": -116
+          "line": 6.5,
+          "over": -127,
+          "under": -102
         },
         "DraftKings": {
-          "line": 7.5,
-          "over": -111,
-          "under": -115
+          "line": 6.5,
+          "over": -129,
+          "under": 101
         },
         "Bovada": {
           "line": 5.5,
-          "over": 175,
-          "under": -240
+          "over": 210,
+          "under": -290
+        },
+        "BetRivers": {
+          "line": 6.5,
+          "over": -137,
+          "under": 102
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": -135,
+          "under": 100
         }
       },
       "lauri markkanen::Points": {
         "FanDuel": {
           "line": 17.5,
-          "over": -125,
-          "under": -106
+          "over": -128,
+          "under": 100
         },
         "BetOnline.ag": {
           "line": 17.5,
-          "over": -128,
-          "under": -101
+          "over": -133,
+          "under": 103
         },
         "BetRivers": {
-          "line": 17.5,
-          "over": -124,
-          "under": -109
+          "line": 18.5,
+          "over": -110,
+          "under": -122
         },
         "DraftKings": {
-          "line": 17.5,
-          "over": -121,
-          "under": -105
+          "line": 18.5,
+          "over": -110,
+          "under": -115
         },
         "Bovada": {
-          "line": 14.5,
-          "over": 190,
-          "under": -260
+          "line": 15.5,
+          "over": 175,
+          "under": -240
+        },
+        "BetMGM": {
+          "line": 17.5,
+          "over": -125,
+          "under": -105
         }
       },
       "donovan mitchell::Points": {
         "FanDuel": {
           "line": 25.5,
-          "over": -102,
-          "under": -130
+          "over": -115,
+          "under": -111
         },
         "BetOnline.ag": {
           "line": 25.5,
-          "over": -105,
-          "under": -123
+          "over": -133,
+          "under": 103
         },
         "BetRivers": {
           "line": 25.5,
-          "over": -129,
-          "under": -105
+          "over": -117,
+          "under": -115
         },
         "DraftKings": {
-          "line": 25.5,
-          "over": -106,
-          "under": -120
+          "line": 26.5,
+          "over": -103,
+          "under": -124
         },
         "Bovada": {
-          "line": 21.5,
-          "over": 190,
-          "under": -260
+          "line": 22.5,
+          "over": 200,
+          "under": -275
+        },
+        "BetMGM": {
+          "line": 26.5,
+          "over": -110,
+          "under": -120
         }
       },
       "jaren jackson jr::Points": {
         "FanDuel": {
           "line": 11.5,
-          "over": -136,
-          "under": 102
+          "over": -128,
+          "under": 100
         },
         "BetOnline.ag": {
           "line": 11.5,
-          "over": -125,
-          "under": -103
+          "over": -143,
+          "under": 110
         },
         "BetRivers": {
           "line": 12.5,
-          "over": -108,
-          "under": -127
+          "over": -105,
+          "under": -129
         },
         "DraftKings": {
           "line": 11.5,
-          "over": -117,
-          "under": -108
+          "over": -123,
+          "under": -104
         },
         "Bovada": {
           "line": 9.5,
-          "over": 185,
-          "under": -250
+          "over": 175,
+          "under": -240
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -105,
+          "under": -125
         }
       },
       "meleek thomas::Points": {
         "FanDuel": {
-          "line": 8.5,
-          "over": -102,
-          "under": -130
+          "line": 9.5,
+          "over": 100,
+          "under": -128
         },
         "BetOnline.ag": {
           "line": 8.5,
-          "over": -106,
-          "under": -122
+          "over": -139,
+          "under": 107
         },
         "BetRivers": {
           "line": 8.5,
-          "over": -118,
-          "under": -114
+          "over": -132,
+          "under": -103
         },
         "DraftKings": {
-          "line": 8.5,
-          "over": -109,
-          "under": -117
+          "line": 9.5,
+          "over": -107,
+          "under": -119
         },
         "Bovada": {
-          "line": 6.5,
-          "over": 170,
-          "under": -230
+          "line": 7.5,
+          "over": 165,
+          "under": -220
+        },
+        "BetMGM": {
+          "line": 9.5,
+          "over": -115,
+          "under": -115
         }
       },
       "peyton watson::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": -110,
-          "under": -120
+          "over": -111,
+          "under": -115
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": -106,
-          "under": -122
+          "over": -111,
+          "under": -116
         },
         "BetRivers": {
           "line": 3.5,
-          "over": -124,
-          "under": -109
+          "over": -130,
+          "under": -104
         },
         "DraftKings": {
           "line": 3.5,
-          "over": -110,
+          "over": -109,
           "under": -120
         },
         "Bovada": {
           "line": 2.5,
           "over": 180,
           "under": -245
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -120,
+          "under": -111
         }
       },
       "evan mobley::Rebounds": {
         "FanDuel": {
           "line": 8.5,
-          "over": 100,
-          "under": -132
+          "over": -104,
+          "under": -122
         },
         "BetOnline.ag": {
           "line": 8.5,
-          "over": 100,
-          "under": -130
+          "over": -103,
+          "under": -125
         },
         "BetRivers": {
           "line": 8.5,
-          "over": -113,
-          "under": -121
+          "over": -121,
+          "under": -112
         },
         "DraftKings": {
           "line": 8.5,
@@ -70708,67 +70828,82 @@
           "line": 7.5,
           "over": 155,
           "under": -210
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": -105,
+          "under": -125
         }
       },
       "donovan mitchell::Rebounds": {
         "FanDuel": {
           "line": 4.5,
-          "over": 136,
-          "under": -182
+          "over": 130,
+          "under": -166
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": 128,
-          "under": -167
+          "over": 124,
+          "under": -161
         },
         "BetRivers": {
           "line": 4.5,
-          "over": 108,
-          "under": -148
+          "over": 110,
+          "under": -150
         },
         "DraftKings": {
           "line": 4.5,
-          "over": 119,
-          "under": -158
+          "over": 120,
+          "under": -159
         },
         "Bovada": {
           "line": 3.5,
           "over": 120,
           "under": -160
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": 110,
+          "under": -150
         }
       },
       "james harden::Rebounds": {
         "FanDuel": {
           "line": 4.5,
-          "over": 110,
-          "under": -146
+          "over": -106,
+          "under": -120
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": 107,
-          "under": -139
+          "over": -103,
+          "under": -125
         },
         "BetRivers": {
           "line": 4.5,
-          "over": 102,
-          "under": -139
+          "over": -113,
+          "under": -120
         },
         "DraftKings": {
           "line": 4.5,
-          "over": -102,
-          "under": -129
+          "over": -103,
+          "under": -128
         },
         "Bovada": {
           "line": 3.5,
-          "over": 190,
-          "under": -260
+          "over": 180,
+          "under": -245
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -105,
+          "under": -125
         }
       },
       "jarrett allen::Rebounds": {
         "FanDuel": {
           "line": 7.5,
-          "over": -132,
-          "under": 100
+          "over": -125,
+          "under": -102
         },
         "BetOnline.ag": {
           "line": 8.5,
@@ -70776,9 +70911,9 @@
           "under": -145
         },
         "BetRivers": {
-          "line": 7.5,
-          "over": -127,
-          "under": -107
+          "line": 8.5,
+          "over": 115,
+          "under": -157
         },
         "DraftKings": {
           "line": 8.5,
@@ -70789,99 +70924,119 @@
           "line": 6.5,
           "over": 180,
           "under": -245
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": 105,
+          "under": -140
         }
       },
       "keyonte george::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": 124,
-          "under": -166
+          "over": 116,
+          "under": -148
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": 122,
-          "under": -159
+          "over": 118,
+          "under": -154
         },
         "BetRivers": {
           "line": 3.5,
-          "over": 118,
-          "under": -159
+          "over": 114,
+          "under": -157
         },
         "DraftKings": {
           "line": 3.5,
-          "over": 119,
-          "under": -157
+          "over": 116,
+          "under": -153
         },
         "Bovada": {
           "line": 2.5,
-          "over": 120,
-          "under": -160
+          "over": 115,
+          "under": -150
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 130,
+          "under": -175
         }
       },
       "ace bailey::Rebounds": {
         "FanDuel": {
           "line": 4.5,
-          "over": -112,
-          "under": -118
+          "over": -122,
+          "under": -104
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": -105,
-          "under": -123
+          "over": -119,
+          "under": -109
         },
         "BetRivers": {
           "line": 4.5,
-          "over": -130,
-          "under": -104
+          "over": -114,
+          "under": -118
         },
         "DraftKings": {
           "line": 4.5,
-          "over": -104,
-          "under": -126
+          "over": -117,
+          "under": -113
         },
         "Bovada": {
           "line": 3.5,
-          "over": 180,
-          "under": -245
+          "over": 165,
+          "under": -220
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -120,
+          "under": -111
         }
       },
       "sam merrill::Rebounds": {
         "FanDuel": {
           "line": 2.5,
-          "over": -136,
-          "under": 102
+          "over": -146,
+          "under": 114
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": -119,
-          "under": -109
+          "over": -133,
+          "under": 103
         },
         "BetRivers": {
           "line": 2.5,
-          "over": -124,
-          "under": -109
+          "over": -139,
+          "under": 104
         },
         "DraftKings": {
           "line": 2.5,
-          "over": -117,
-          "under": -113
+          "over": -131,
+          "under": 100
         },
         "Bovada": {
           "line": 2.5,
-          "over": 200,
-          "under": -275
+          "over": 175,
+          "under": -240
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -140,
+          "under": 105
         }
       },
       "jaren jackson jr::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": 102,
-          "under": -136
+          "over": 104,
+          "under": -132
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": -106,
-          "under": -122
+          "over": 100,
+          "under": -130
         },
         "BetRivers": {
           "line": 3.5,
@@ -70890,106 +71045,136 @@
         },
         "DraftKings": {
           "line": 3.5,
-          "over": -113,
-          "under": -116
+          "over": -111,
+          "under": -118
         },
         "Bovada": {
           "line": 2.5,
-          "over": 175,
-          "under": -240
+          "over": 180,
+          "under": -245
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 100,
+          "under": -135
         }
       },
       "jusuf nurkic::Rebounds": {
         "FanDuel": {
-          "line": 7.5,
-          "over": -144,
-          "under": 108
+          "line": 8.5,
+          "over": 110,
+          "under": -140
         },
         "BetOnline.ag": {
-          "line": 7.5,
-          "over": -123,
-          "under": -104
+          "line": 8.5,
+          "over": -103,
+          "under": -125
         },
         "DraftKings": {
           "line": 7.5,
-          "over": -123,
-          "under": -107
+          "over": -142,
+          "under": 108
         },
         "Bovada": {
           "line": 6.5,
-          "over": 135,
-          "under": -180
+          "over": 185,
+          "under": -250
+        },
+        "BetRivers": {
+          "line": 8.5,
+          "over": -115,
+          "under": -117
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": 110,
+          "under": -150
         }
       },
       "lauri markkanen::Rebounds": {
         "FanDuel": {
           "line": 5.5,
-          "over": -125,
-          "under": -106
+          "over": -118,
+          "under": -108
         },
         "BetOnline.ag": {
           "line": 5.5,
-          "over": -122,
-          "under": -106
+          "over": -120,
+          "under": -108
         },
         "BetRivers": {
           "line": 5.5,
-          "over": -122,
-          "under": -112
+          "over": -129,
+          "under": -105
         },
         "DraftKings": {
           "line": 5.5,
-          "over": -125,
-          "under": -105
+          "over": -118,
+          "under": -111
         },
         "Bovada": {
           "line": 4.5,
-          "over": 140,
-          "under": -185
+          "over": 145,
+          "under": -190
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": -120,
+          "under": -110
         }
       },
       "meleek thomas::Rebounds": {
         "FanDuel": {
           "line": 2.5,
-          "over": 122,
-          "under": -162
+          "over": 124,
+          "under": -158
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": 130,
-          "under": -169
+          "over": 124,
+          "under": -161
         },
         "BetRivers": {
           "line": 2.5,
-          "over": 120,
-          "under": -165
+          "over": 105,
+          "under": -141
         },
         "DraftKings": {
           "line": 2.5,
-          "over": 130,
-          "under": -172
+          "over": 131,
+          "under": -173
         },
         "Bovada": {
           "line": 1.5,
           "over": 130,
           "under": -170
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": 105,
+          "under": -140
         }
       },
       "peyton watson::Assists": {
         "BetOnline.ag": {
           "line": 1.5,
-          "over": -111,
-          "under": -116
+          "over": -115,
+          "under": -112
         },
         "DraftKings": {
           "line": 1.5,
-          "over": -115,
-          "under": -115
+          "over": -116,
+          "under": -114
         },
         "Bovada": {
           "line": 1.5,
           "over": -115,
           "under": -115
+        },
+        "BetMGM": {
+          "line": 1.5,
+          "over": -120,
+          "under": -110
         }
       },
       "jarrett allen::Assists": {
@@ -71000,8 +71185,8 @@
         },
         "BetRivers": {
           "line": 1.5,
-          "over": -112,
-          "under": -122
+          "over": -115,
+          "under": -117
         }
       },
       "meleek thomas::Assists": {
@@ -71033,8 +71218,8 @@
         },
         "BetRivers": {
           "line": 1.5,
-          "over": -150,
-          "under": 110
+          "over": -143,
+          "under": 107
         }
       },
       "sam merrill::Assists": {
@@ -71044,9 +71229,9 @@
           "under": -167
         },
         "BetRivers": {
-          "line": 1.5,
-          "over": -200,
-          "under": 143
+          "line": 2.5,
+          "over": 133,
+          "under": -182
         }
       },
       "jaxson hayes::Assists": {
@@ -71072,53 +71257,78 @@
       },
       "brice sensabaugh::Points": {
         "BetOnline.ag": {
-          "line": 12.5,
-          "over": 100,
-          "under": -130
+          "line": 11.5,
+          "over": -114,
+          "under": -114
         },
         "DraftKings": {
-          "line": 12.5,
-          "over": -101,
-          "under": -126
+          "line": 11.5,
+          "over": -105,
+          "under": -121
         },
         "Bovada": {
-          "line": 9.5,
-          "over": 170,
-          "under": -230
+          "line": 8.5,
+          "over": 210,
+          "under": -290
+        },
+        "BetRivers": {
+          "line": 11.5,
+          "over": -115,
+          "under": -117
+        },
+        "BetMGM": {
+          "line": 11.5,
+          "over": -111,
+          "under": -120
         }
       },
       "svi mykhailiuk::Points": {
         "BetOnline.ag": {
           "line": 6.5,
-          "over": 103,
-          "under": -133
+          "over": 104,
+          "under": -135
         },
         "DraftKings": {
           "line": 6.5,
           "over": 107,
-          "under": -137
+          "under": -136
         },
         "Bovada": {
           "line": 4.5,
           "over": 205,
           "under": -280
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": 100,
+          "under": -135
         }
       },
       "jaxson hayes::Rebounds": {
         "BetOnline.ag": {
           "line": 5.5,
-          "over": 118,
-          "under": -154
+          "over": 120,
+          "under": -156
         },
         "DraftKings": {
-          "line": 5.5,
-          "over": 108,
-          "under": -143
+          "line": 4.5,
+          "over": -153,
+          "under": 116
         },
         "Bovada": {
           "line": 4.5,
-          "over": 200,
-          "under": -275
+          "over": 125,
+          "under": -165
+        },
+        "BetRivers": {
+          "line": 4.5,
+          "over": -129,
+          "under": -105
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": 110,
+          "under": -150
         }
       },
       "brice sensabaugh::Rebounds": {
@@ -71136,6 +71346,11 @@
           "line": 3.5,
           "over": 165,
           "under": -220
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": 102,
+          "under": -137
         }
       },
       "svi mykhailiuk::Rebounds": {
@@ -71148,161 +71363,191 @@
       "davion mitchell::Assists": {
         "FanDuel": {
           "line": 8.5,
-          "over": 104,
+          "over": 108,
           "under": -138
         },
         "BetOnline.ag": {
           "line": 8.5,
-          "over": 112,
-          "under": -145
+          "over": 109,
+          "under": -141
         },
         "DraftKings": {
-          "line": 7.5,
-          "over": -149,
-          "under": 113
+          "line": 8.5,
+          "over": -103,
+          "under": -127
         },
         "BetRivers": {
           "line": 8.5,
-          "over": -106,
-          "under": -129
+          "over": -109,
+          "under": -124
         },
         "Bovada": {
-          "line": 6.5,
-          "over": 190,
-          "under": -260
+          "line": 7.5,
+          "over": 160,
+          "under": -215
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": 110,
+          "under": -150
         }
       },
       "giannis antetokounmpo::Assists": {
         "FanDuel": {
           "line": 5.5,
-          "over": 130,
-          "under": -174
+          "over": 124,
+          "under": -158
         },
         "BetOnline.ag": {
-          "line": 4.5,
-          "over": -152,
-          "under": 117
+          "line": 5.5,
+          "over": 113,
+          "under": -147
         },
         "DraftKings": {
-          "line": 4.5,
-          "over": -154,
-          "under": 117
+          "line": 5.5,
+          "over": 113,
+          "under": -149
         },
         "BetRivers": {
           "line": 5.5,
           "over": 118,
-          "under": -162
+          "under": -159
         },
         "Bovada": {
           "line": 4.5,
-          "over": 125,
-          "under": -165
+          "over": 115,
+          "under": -150
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": 105,
+          "under": -140
         }
       },
       "pelle larsson::Assists": {
         "FanDuel": {
           "line": 2.5,
-          "over": -125,
-          "under": -106
+          "over": -154,
+          "under": 122
         },
         "BetOnline.ag": {
           "line": 2.5,
           "over": -130,
-          "under": 101
+          "under": 100
         },
         "DraftKings": {
           "line": 2.5,
-          "over": -137,
-          "under": 104
+          "over": -147,
+          "under": 111
         },
         "BetRivers": {
           "line": 2.5,
-          "over": -118,
-          "under": -114
+          "over": -136,
+          "under": 100
         },
         "Bovada": {
           "line": 2.5,
-          "over": 175,
-          "under": -240
+          "over": 165,
+          "under": -220
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -125,
+          "under": -105
         }
       },
       "domantas sabonis::Assists": {
         "FanDuel": {
           "line": 3.5,
-          "over": -125,
-          "under": -106
+          "over": -120,
+          "under": -108
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": -127,
-          "under": -102
+          "over": -132,
+          "under": 102
         },
         "DraftKings": {
           "line": 3.5,
-          "over": -132,
-          "under": 100
+          "over": -147,
+          "under": 112
         },
         "BetRivers": {
           "line": 3.5,
-          "over": -115,
-          "under": -117
+          "over": -114,
+          "under": -118
         },
         "Bovada": {
           "line": 3.5,
-          "over": 165,
-          "under": -220
+          "over": 150,
+          "under": -200
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -135,
+          "under": 100
         }
       },
       "darius acuff::Assists": {
         "FanDuel": {
           "line": 7.5,
-          "over": 124,
-          "under": -166
+          "over": 114,
+          "under": -146
         },
         "BetOnline.ag": {
           "line": 7.5,
-          "over": 117,
-          "under": -152
+          "over": 120,
+          "under": -156
         },
         "DraftKings": {
-          "line": 7.5,
-          "over": 109,
-          "under": -144
+          "line": 6.5,
+          "over": -127,
+          "under": -104
         },
         "BetRivers": {
           "line": 7.5,
-          "over": -103,
-          "under": -134
+          "over": 108,
+          "under": -148
         },
         "Bovada": {
+          "line": 5.5,
+          "over": 145,
+          "under": -190
+        },
+        "BetMGM": {
           "line": 6.5,
-          "over": 190,
-          "under": -260
+          "over": -150,
+          "under": 110
         }
       },
       "zach lavine::Assists": {
         "FanDuel": {
           "line": 2.5,
-          "over": 124,
-          "under": -166
+          "over": 126,
+          "under": -162
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": 126,
-          "under": -164
+          "over": 118,
+          "under": -154
         },
         "DraftKings": {
           "line": 2.5,
-          "over": 123,
-          "under": -163
+          "over": 109,
+          "under": -144
         },
         "BetRivers": {
           "line": 2.5,
-          "over": 118,
-          "under": -162
+          "over": 112,
+          "under": -152
         },
         "Bovada": {
           "line": 1.5,
+          "over": 110,
+          "under": -145
+        },
+        "BetMGM": {
+          "line": 2.5,
           "over": 125,
           "under": -165
         }
@@ -71310,71 +71555,81 @@
       "bam adebayo::Assists": {
         "FanDuel": {
           "line": 3.5,
-          "over": 110,
-          "under": -146
+          "over": 108,
+          "under": -138
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": 112,
-          "under": -145
+          "over": 110,
+          "under": -143
         },
         "DraftKings": {
           "line": 3.5,
-          "over": 112,
-          "under": -147
+          "over": 103,
+          "under": -136
         },
         "BetRivers": {
           "line": 3.5,
-          "over": -107,
-          "under": -127
+          "over": -112,
+          "under": -122
         },
         "Bovada": {
           "line": 2.5,
+          "over": 105,
+          "under": -135
+        },
+        "BetMGM": {
+          "line": 3.5,
           "over": 110,
-          "under": -145
+          "under": -150
         }
       },
       "giannis antetokounmpo::Points": {
         "FanDuel": {
-          "line": 27.5,
-          "over": 100,
-          "under": -132
+          "line": 28.5,
+          "over": -104,
+          "under": -122
         },
         "BetOnline.ag": {
           "line": 28.5,
-          "over": -109,
-          "under": -119
+          "over": -103,
+          "under": -125
         },
         "DraftKings": {
-          "line": 28.5,
-          "over": -109,
-          "under": -117
+          "line": 27.5,
+          "over": -117,
+          "under": -109
         },
         "BetRivers": {
-          "line": 27.5,
+          "line": 28.5,
           "over": -120,
           "under": -113
         },
         "Bovada": {
-          "line": 24.5,
-          "over": 185,
-          "under": -250
+          "line": 23.5,
+          "over": 205,
+          "under": -280
+        },
+        "BetMGM": {
+          "line": 28.5,
+          "over": -105,
+          "under": -125
         }
       },
       "davion mitchell::Points": {
         "FanDuel": {
           "line": 13.5,
-          "over": -120,
-          "under": -110
+          "over": -122,
+          "under": -104
         },
         "BetOnline.ag": {
           "line": 13.5,
-          "over": -123,
-          "under": -105
+          "over": -114,
+          "under": -114
         },
         "DraftKings": {
           "line": 13.5,
-          "over": -127,
+          "over": -128,
           "under": 100
         },
         "BetRivers": {
@@ -71386,266 +71641,316 @@
           "line": 11.5,
           "over": 205,
           "under": -280
+        },
+        "BetMGM": {
+          "line": 14.5,
+          "over": 105,
+          "under": -140
         }
       },
       "andrew wiggins::Points": {
         "FanDuel": {
           "line": 6.5,
-          "over": -125,
+          "over": -120,
           "under": -106
         },
         "BetOnline.ag": {
-          "line": 7.5,
-          "over": -110,
-          "under": -118
+          "line": 6.5,
+          "over": -123,
+          "under": -105
         },
         "DraftKings": {
-          "line": 7.5,
-          "over": -109,
-          "under": -117
+          "line": 6.5,
+          "over": -118,
+          "under": -108
         },
         "BetRivers": {
           "line": 6.5,
-          "over": -124,
-          "under": -109
+          "over": -127,
+          "under": -107
         },
         "Bovada": {
-          "line": 5.5,
-          "over": 175,
-          "under": -240
+          "line": 4.5,
+          "over": 165,
+          "under": -220
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": -135,
+          "under": 100
         }
       },
       "pelle larsson::Points": {
         "FanDuel": {
           "line": 10.5,
-          "over": -122,
-          "under": -108
+          "over": -115,
+          "under": -111
         },
         "BetOnline.ag": {
           "line": 10.5,
-          "over": -122,
-          "under": -106
+          "over": -116,
+          "under": -111
         },
         "DraftKings": {
           "line": 10.5,
-          "over": -125,
-          "under": -102
+          "over": -113,
+          "under": -113
         },
         "BetRivers": {
           "line": 10.5,
-          "over": -118,
-          "under": -114
+          "over": -120,
+          "under": -113
         },
         "Bovada": {
           "line": 8.5,
-          "over": 180,
-          "under": -245
+          "over": 200,
+          "under": -275
+        },
+        "BetMGM": {
+          "line": 10.5,
+          "over": -110,
+          "under": -120
         }
       },
       "de'andre hunter::Points": {
         "FanDuel": {
           "line": 14.5,
-          "over": -122,
-          "under": -108
+          "over": -111,
+          "under": -115
         },
         "BetOnline.ag": {
           "line": 14.5,
-          "over": -119,
-          "under": -109
+          "over": -110,
+          "under": -118
         },
         "DraftKings": {
           "line": 14.5,
-          "over": -116,
-          "under": -110
+          "over": -115,
+          "under": -111
         },
         "BetRivers": {
           "line": 14.5,
-          "over": -114,
-          "under": -118
+          "over": -108,
+          "under": -127
         },
         "Bovada": {
           "line": 11.5,
           "over": 170,
           "under": -230
+        },
+        "BetMGM": {
+          "line": 14.5,
+          "over": -110,
+          "under": -120
         }
       },
       "domantas sabonis::Points": {
         "FanDuel": {
           "line": 12.5,
-          "over": -125,
-          "under": -106
+          "over": -104,
+          "under": -120
         },
         "BetOnline.ag": {
           "line": 12.5,
-          "over": -108,
-          "under": -120
+          "over": 110,
+          "under": -143
         },
         "DraftKings": {
           "line": 12.5,
-          "over": -101,
-          "under": -127
+          "over": -114,
+          "under": -111
         },
         "BetRivers": {
           "line": 12.5,
-          "over": -130,
-          "under": -104
+          "over": -132,
+          "under": -103
         },
         "Bovada": {
           "line": 9.5,
-          "over": 170,
-          "under": -230
+          "over": 190,
+          "under": -260
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -105,
+          "under": -125
         }
       },
       "ryan conwell::Points": {
         "FanDuel": {
-          "line": 8.5,
-          "over": -110,
+          "line": 7.5,
+          "over": -106,
           "under": -120
         },
         "BetOnline.ag": {
-          "line": 8.5,
-          "over": -114,
-          "under": -114
+          "line": 7.5,
+          "over": -112,
+          "under": -115
         },
         "DraftKings": {
-          "line": 8.5,
-          "over": -115,
-          "under": -110
+          "line": 7.5,
+          "over": -124,
+          "under": -103
         },
         "BetRivers": {
-          "line": 9.5,
-          "over": -104,
-          "under": -130
+          "line": 7.5,
+          "over": -132,
+          "under": -103
         },
         "Bovada": {
-          "line": 6.5,
+          "line": 5.5,
           "over": 205,
           "under": -280
+        },
+        "BetMGM": {
+          "line": 7.5,
+          "over": -125,
+          "under": -105
         }
       },
       "darius acuff::Points": {
         "FanDuel": {
           "line": 24.5,
-          "over": -114,
-          "under": -114
+          "over": 100,
+          "under": -128
         },
         "BetOnline.ag": {
           "line": 24.5,
-          "over": -119,
-          "under": -109
+          "over": 104,
+          "under": -135
         },
         "DraftKings": {
-          "line": 24.5,
-          "over": -122,
-          "under": -104
+          "line": 23.5,
+          "over": -116,
+          "under": -110
         },
         "BetRivers": {
-          "line": 24.5,
-          "over": -118,
-          "under": -114
+          "line": 23.5,
+          "over": -125,
+          "under": -109
         },
         "Bovada": {
-          "line": 21.5,
-          "over": 205,
-          "under": -280
+          "line": 20.5,
+          "over": 180,
+          "under": -245
+        },
+        "BetMGM": {
+          "line": 24.5,
+          "over": 100,
+          "under": -135
         }
       },
       "bobby portis::Points": {
         "FanDuel": {
           "line": 7.5,
-          "over": -130,
-          "under": -102
+          "over": -104,
+          "under": -122
         },
         "BetOnline.ag": {
-          "line": 8.5,
-          "over": -108,
-          "under": -120
+          "line": 7.5,
+          "over": -111,
+          "under": -116
         },
         "DraftKings": {
-          "line": 8.5,
-          "over": -108,
-          "under": -118
+          "line": 7.5,
+          "over": -116,
+          "under": -110
         },
         "BetRivers": {
           "line": 7.5,
-          "over": 100,
-          "under": -136
+          "over": -112,
+          "under": -121
         },
         "Bovada": {
-          "line": 6.5,
-          "over": 170,
-          "under": -230
+          "line": 5.5,
+          "over": 160,
+          "under": -215
+        },
+        "BetMGM": {
+          "line": 7.5,
+          "over": -120,
+          "under": -110
         }
       },
       "precious achiuwa::Points": {
         "FanDuel": {
           "line": 11.5,
           "over": 102,
-          "under": -136
+          "under": -130
         },
         "BetOnline.ag": {
           "line": 10.5,
-          "over": -122,
-          "under": -106
+          "over": -115,
+          "under": -112
         },
         "DraftKings": {
-          "line": 10.5,
-          "over": -120,
-          "under": -106
+          "line": 11.5,
+          "over": 100,
+          "under": -127
         },
         "BetRivers": {
           "line": 11.5,
-          "over": -109,
-          "under": -124
+          "over": -120,
+          "under": -113
         },
         "Bovada": {
           "line": 8.5,
-          "over": 190,
-          "under": -260
+          "over": 170,
+          "under": -230
+        },
+        "BetMGM": {
+          "line": 10.5,
+          "over": -105,
+          "under": -125
         }
       },
       "klay thompson::Points": {
         "FanDuel": {
           "line": 14.5,
-          "over": -112,
-          "under": -118
+          "over": 100,
+          "under": -128
         },
         "BetOnline.ag": {
           "line": 14.5,
-          "over": -108,
-          "under": -120
+          "over": 103,
+          "under": -133
         },
         "DraftKings": {
-          "line": 14.5,
-          "over": -107,
-          "under": -119
+          "line": 13.5,
+          "over": -126,
+          "under": -101
         },
         "BetRivers": {
-          "line": 14.5,
-          "over": -118,
-          "under": -115
+          "line": 13.5,
+          "over": -127,
+          "under": -108
         },
         "Bovada": {
           "line": 11.5,
-          "over": 185,
-          "under": -250
+          "over": 205,
+          "under": -280
+        },
+        "BetMGM": {
+          "line": 13.5,
+          "over": -145,
+          "under": 105
         }
       },
       "bam adebayo::Points": {
         "FanDuel": {
           "line": 19.5,
-          "over": -125,
-          "under": -106
+          "over": -115,
+          "under": -113
         },
         "BetOnline.ag": {
           "line": 19.5,
-          "over": -122,
-          "under": -106
+          "over": -118,
+          "under": -110
         },
         "DraftKings": {
           "line": 19.5,
-          "over": -124,
-          "under": -103
+          "over": -108,
+          "under": -118
         },
         "BetRivers": {
           "line": 19.5,
@@ -71654,52 +71959,62 @@
         },
         "Bovada": {
           "line": 16.5,
-          "over": 185,
-          "under": -250
+          "over": 210,
+          "under": -290
+        },
+        "BetMGM": {
+          "line": 19.5,
+          "over": -120,
+          "under": -111
         }
       },
       "zach lavine::Points": {
         "FanDuel": {
-          "line": 16.5,
-          "over": -114,
-          "under": -114
+          "line": 17.5,
+          "over": -115,
+          "under": -111
         },
         "BetOnline.ag": {
-          "line": 16.5,
-          "over": -114,
-          "under": -114
+          "line": 17.5,
+          "over": -116,
+          "under": -111
         },
         "DraftKings": {
-          "line": 16.5,
-          "over": -114,
-          "under": -112
+          "line": 18.5,
+          "over": -107,
+          "under": -119
         },
         "BetRivers": {
-          "line": 16.5,
-          "over": -122,
-          "under": -112
+          "line": 17.5,
+          "over": -112,
+          "under": -121
         },
         "Bovada": {
-          "line": 13.5,
-          "over": 215,
-          "under": -295
+          "line": 15.5,
+          "over": 175,
+          "under": -240
+        },
+        "BetMGM": {
+          "line": 17.5,
+          "over": -110,
+          "under": -120
         }
       },
       "bam adebayo::Rebounds": {
         "FanDuel": {
           "line": 8.5,
-          "over": -122,
-          "under": -108
+          "over": -120,
+          "under": -106
         },
         "BetOnline.ag": {
           "line": 8.5,
-          "over": -123,
-          "under": -105
+          "over": -110,
+          "under": -118
         },
         "DraftKings": {
           "line": 8.5,
-          "over": -128,
-          "under": -103
+          "over": -102,
+          "under": -129
         },
         "BetRivers": {
           "line": 8.5,
@@ -71708,14 +72023,19 @@
         },
         "Bovada": {
           "line": 7.5,
-          "over": 205,
-          "under": -280
+          "over": 160,
+          "under": -215
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": -110,
+          "under": -120
         }
       },
       "davion mitchell::Rebounds": {
         "FanDuel": {
           "line": 2.5,
-          "over": -130,
+          "over": -125,
           "under": -102
         },
         "BetOnline.ag": {
@@ -71725,35 +72045,40 @@
         },
         "DraftKings": {
           "line": 2.5,
-          "over": -122,
-          "under": -108
+          "over": -115,
+          "under": -114
         },
         "BetRivers": {
           "line": 2.5,
-          "over": -110,
-          "under": -122
+          "over": -112,
+          "under": -121
         },
         "Bovada": {
           "line": 2.5,
-          "over": 190,
-          "under": -260
+          "over": 200,
+          "under": -275
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -125,
+          "under": -105
         }
       },
       "giannis antetokounmpo::Rebounds": {
         "FanDuel": {
           "line": 12.5,
-          "over": -112,
-          "under": -118
+          "over": 102,
+          "under": -130
         },
         "BetOnline.ag": {
           "line": 12.5,
-          "over": -106,
-          "under": -122
+          "over": 103,
+          "under": -133
         },
         "DraftKings": {
-          "line": 12.5,
-          "over": -104,
-          "under": -126
+          "line": 11.5,
+          "over": -134,
+          "under": 102
         },
         "BetRivers": {
           "line": 12.5,
@@ -71762,152 +72087,202 @@
         },
         "Bovada": {
           "line": 10.5,
-          "over": 210,
-          "under": -290
+          "over": 165,
+          "under": -220
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": 105,
+          "under": -140
         }
       },
       "pelle larsson::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": 144,
-          "under": -194
+          "over": 146,
+          "under": -188
         },
         "BetOnline.ag": {
-          "line": 2.5,
-          "over": -169,
-          "under": 129
+          "line": 3.5,
+          "over": 136,
+          "under": -179
         },
         "DraftKings": {
-          "line": 2.5,
-          "over": -169,
-          "under": 128
+          "line": 3.5,
+          "over": 131,
+          "under": -173
         },
         "BetRivers": {
           "line": 2.5,
-          "over": -162,
-          "under": 120
+          "over": -167,
+          "under": 123
         },
         "Bovada": {
           "line": 2.5,
-          "over": 135,
-          "under": -180
+          "over": 130,
+          "under": -170
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -155,
+          "under": 115
         }
       },
       "de'andre hunter::Rebounds": {
         "FanDuel": {
           "line": 4.5,
-          "over": -125,
-          "under": -106
+          "over": -104,
+          "under": -122
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": -119,
-          "under": -109
+          "over": 110,
+          "under": -143
         },
         "DraftKings": {
           "line": 4.5,
-          "over": -119,
-          "under": -110
+          "over": -102,
+          "under": -129
         },
         "BetRivers": {
           "line": 4.5,
-          "over": -127,
-          "under": -108
+          "over": 105,
+          "under": -141
         },
         "Bovada": {
           "line": 3.5,
-          "over": 160,
-          "under": -215
+          "over": 190,
+          "under": -260
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -110,
+          "under": -120
         }
       },
       "domantas sabonis::Rebounds": {
         "FanDuel": {
           "line": 11.5,
-          "over": -144,
-          "under": 108
+          "over": -130,
+          "under": 102
         },
         "BetOnline.ag": {
           "line": 11.5,
-          "over": -123,
-          "under": -105
+          "over": -127,
+          "under": -102
         },
         "DraftKings": {
           "line": 11.5,
-          "over": -121,
+          "over": -122,
           "under": -108
         },
         "BetRivers": {
           "line": 11.5,
-          "over": -130,
-          "under": -104
+          "over": -122,
+          "under": -110
         },
         "Bovada": {
           "line": 10.5,
           "over": 190,
           "under": -260
+        },
+        "BetMGM": {
+          "line": 11.5,
+          "over": -125,
+          "under": -105
         }
       },
       "ryan conwell::Rebounds": {
         "FanDuel": {
           "line": 2.5,
-          "over": 122,
-          "under": -162
+          "over": 130,
+          "under": -170
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": 122,
-          "under": -159
+          "over": 134,
+          "under": -175
         },
         "BetRivers": {
+          "line": 1.5,
+          "over": -165,
+          "under": 120
+        },
+        "DraftKings": {
           "line": 2.5,
-          "over": 140,
-          "under": -195
+          "over": 127,
+          "under": -167
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": 135,
+          "under": -185
+        },
+        "Bovada": {
+          "line": 1.5,
+          "over": 130,
+          "under": -170
         }
       },
       "darius acuff::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": 104,
+          "over": 108,
           "under": -138
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": 110,
-          "under": -143
+          "over": 113,
+          "under": -147
         },
         "DraftKings": {
           "line": 3.5,
-          "over": 109,
-          "under": -144
+          "over": 111,
+          "under": -146
         },
         "BetRivers": {
           "line": 3.5,
-          "over": 106,
-          "under": -143
+          "over": 108,
+          "under": -148
         },
         "Bovada": {
           "line": 2.5,
           "over": 110,
           "under": -145
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 125,
+          "under": -165
         }
       },
       "klay thompson::Rebounds": {
         "FanDuel": {
           "line": 2.5,
-          "over": 158,
+          "over": 164,
           "under": -215
         },
         "BetRivers": {
           "line": 2.5,
           "over": 143,
           "under": -200
+        },
+        "BetOnline.ag": {
+          "line": 1.5,
+          "over": -164,
+          "under": 125
+        },
+        "BetMGM": {
+          "line": 1.5,
+          "over": -165,
+          "under": 125
         }
       },
       "precious achiuwa::Rebounds": {
         "FanDuel": {
           "line": 7.5,
-          "over": -102,
-          "under": -130
+          "over": 104,
+          "under": -132
         },
         "BetOnline.ag": {
           "line": 7.5,
@@ -71916,72 +72291,87 @@
         },
         "DraftKings": {
           "line": 7.5,
-          "over": 107,
-          "under": -141
+          "over": 101,
+          "under": -133
         },
         "BetRivers": {
           "line": 7.5,
-          "over": -106,
-          "under": -129
+          "over": 108,
+          "under": -148
         },
         "Bovada": {
-          "line": 5.5,
-          "over": 110,
-          "under": -145
+          "line": 6.5,
+          "over": 165,
+          "under": -220
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": -150,
+          "under": 110
         }
       },
       "bobby portis::Rebounds": {
         "FanDuel": {
           "line": 4.5,
-          "over": -130,
-          "under": -102
+          "over": -111,
+          "under": -115
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": -128,
-          "under": -101
+          "over": -102,
+          "under": -127
         },
         "DraftKings": {
           "line": 4.5,
-          "over": -129,
-          "under": -102
+          "over": -106,
+          "under": -124
         },
         "BetRivers": {
-          "line": 5.5,
-          "over": 138,
-          "under": -190
+          "line": 4.5,
+          "over": -121,
+          "under": -112
         },
         "Bovada": {
           "line": 3.5,
-          "over": 145,
-          "under": -190
+          "over": 180,
+          "under": -245
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": 105,
+          "under": -140
         }
       },
       "zach lavine::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": 130,
-          "under": -174
+          "over": 132,
+          "under": -170
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": 128,
-          "under": -167
+          "over": 124,
+          "under": -161
         },
         "DraftKings": {
           "line": 3.5,
-          "over": 126,
-          "under": -167
+          "over": 123,
+          "under": -163
         },
         "BetRivers": {
           "line": 3.5,
-          "over": 128,
-          "under": -175
+          "over": 108,
+          "under": -148
         },
         "Bovada": {
           "line": 2.5,
           "over": 125,
           "under": -165
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 120,
+          "under": -160
         }
       },
       "klay thompson::Assists": {
@@ -71992,8 +72382,8 @@
         },
         "BetRivers": {
           "line": 1.5,
-          "over": -195,
-          "under": 140
+          "over": -182,
+          "under": 133
         }
       },
       "ryan conwell::Assists": {
@@ -72003,21 +72393,245 @@
           "under": 113
         },
         "BetRivers": {
-          "line": 2.5,
-          "over": 148,
-          "under": -205
+          "line": 1.5,
+          "over": -139,
+          "under": 102
         }
       },
       "andrew wiggins::Rebounds": {
         "BetOnline.ag": {
           "line": 2.5,
-          "over": 132,
-          "under": -172
+          "over": 118,
+          "under": -154
         },
         "DraftKings": {
           "line": 2.5,
-          "over": 136,
-          "under": -180
+          "over": 115,
+          "under": -152
+        },
+        "BetRivers": {
+          "line": 2.5,
+          "over": 138,
+          "under": -190
+        },
+        "Bovada": {
+          "line": 1.5,
+          "over": 115,
+          "under": -150
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": 115,
+          "under": -155
+        }
+      },
+      "isaiah hartenstein::Assists": {
+        "FanDuel": {
+          "line": 4.5,
+          "over": 138,
+          "under": -178
+        },
+        "DraftKings": {
+          "line": 3.5,
+          "over": -153,
+          "under": 116
+        },
+        "BetOnline.ag": {
+          "line": 3.5,
+          "over": -164,
+          "under": 126
+        },
+        "BetRivers": {
+          "line": 4.5,
+          "over": 120,
+          "under": -162
+        },
+        "Bovada": {
+          "line": 3.5,
+          "over": 145,
+          "under": -190
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": 130,
+          "under": -175
+        }
+      },
+      "nickeil alexander-walker::Assists": {
+        "FanDuel": {
+          "line": 3.5,
+          "over": -106,
+          "under": -120
+        },
+        "DraftKings": {
+          "line": 3.5,
+          "over": 109,
+          "under": -143
+        },
+        "BetOnline.ag": {
+          "line": 3.5,
+          "over": 100,
+          "under": -130
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": -112,
+          "under": -121
+        },
+        "Bovada": {
+          "line": 2.5,
+          "over": 110,
+          "under": -145
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -105,
+          "under": -125
+        }
+      },
+      "dyson daniels::Assists": {
+        "FanDuel": {
+          "line": 6.5,
+          "over": -111,
+          "under": -115
+        },
+        "DraftKings": {
+          "line": 6.5,
+          "over": -119,
+          "under": -111
+        },
+        "BetOnline.ag": {
+          "line": 6.5,
+          "over": -112,
+          "under": -115
+        },
+        "BetRivers": {
+          "line": 6.5,
+          "over": -139,
+          "under": 102
+        },
+        "Bovada": {
+          "line": 5.5,
+          "over": 150,
+          "under": -200
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": -115,
+          "under": -115
+        }
+      },
+      "shai gilgeous-alexander::Assists": {
+        "FanDuel": {
+          "line": 5.5,
+          "over": -113,
+          "under": -113
+        },
+        "DraftKings": {
+          "line": 5.5,
+          "over": -125,
+          "under": -105
+        },
+        "BetOnline.ag": {
+          "line": 5.5,
+          "over": -123,
+          "under": -105
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": -137,
+          "under": 102
+        },
+        "Bovada": {
+          "line": 4.5,
+          "over": 150,
+          "under": -200
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": -135,
+          "under": 100
+        }
+      },
+      "kingston flemings::Assists": {
+        "FanDuel": {
+          "line": 6.5,
+          "over": 108,
+          "under": -138
+        },
+        "DraftKings": {
+          "line": 6.5,
+          "over": 111,
+          "under": -147
+        },
+        "BetOnline.ag": {
+          "line": 6.5,
+          "over": 109,
+          "under": -141
+        },
+        "BetRivers": {
+          "line": 6.5,
+          "over": -114,
+          "under": -118
+        },
+        "Bovada": {
+          "line": 5.5,
+          "over": 200,
+          "under": -275
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": 105,
+          "under": -140
+        }
+      },
+      "onyeka okongwu::Assists": {
+        "FanDuel": {
+          "line": 2.5,
+          "over": -115,
+          "under": -111
+        },
+        "DraftKings": {
+          "line": 2.5,
+          "over": -109,
+          "under": -120
+        },
+        "BetOnline.ag": {
+          "line": 2.5,
+          "over": -111,
+          "under": -116
+        },
+        "BetRivers": {
+          "line": 2.5,
+          "over": -122,
+          "under": -110
+        },
+        "Bovada": {
+          "line": 2.5,
+          "over": -110,
+          "under": -120
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -120,
+          "under": -110
+        }
+      },
+      "jared mccain::Assists": {
+        "FanDuel": {
+          "line": 2.5,
+          "over": 158,
+          "under": -205
+        },
+        "DraftKings": {
+          "line": 1.5,
+          "over": -187,
+          "under": 141
+        },
+        "BetOnline.ag": {
+          "line": 2.5,
+          "over": 152,
+          "under": -200
         },
         "BetRivers": {
           "line": 2.5,
@@ -72026,197 +72640,13 @@
         },
         "Bovada": {
           "line": 1.5,
-          "over": 135,
-          "under": -180
-        }
-      },
-      "isaiah hartenstein::Assists": {
-        "FanDuel": {
-          "line": 3.5,
-          "over": -154,
-          "under": 116
-        },
-        "DraftKings": {
-          "line": 3.5,
-          "over": -144,
-          "under": 109
-        },
-        "BetOnline.ag": {
-          "line": 3.5,
-          "over": -145,
-          "under": 112
-        },
-        "BetRivers": {
-          "line": 3.5,
-          "over": -139,
-          "under": 102
-        },
-        "Bovada": {
-          "line": 3.5,
-          "over": 150,
-          "under": -200
-        }
-      },
-      "nickeil alexander-walker::Assists": {
-        "FanDuel": {
-          "line": 3.5,
-          "over": -102,
-          "under": -130
-        },
-        "DraftKings": {
-          "line": 3.5,
-          "over": 106,
-          "under": -139
-        },
-        "BetOnline.ag": {
-          "line": 3.5,
-          "over": 104,
-          "under": -135
-        },
-        "BetRivers": {
-          "line": 3.5,
-          "over": -103,
-          "under": -132
-        },
-        "Bovada": {
-          "line": 2.5,
-          "over": 105,
-          "under": -135
-        }
-      },
-      "dyson daniels::Assists": {
-        "FanDuel": {
-          "line": 6.5,
-          "over": -118,
-          "under": -112
-        },
-        "DraftKings": {
-          "line": 6.5,
-          "over": -119,
-          "under": -110
-        },
-        "BetOnline.ag": {
-          "line": 6.5,
-          "over": -116,
-          "under": -111
-        },
-        "BetRivers": {
-          "line": 6.5,
-          "over": -118,
-          "under": -115
-        },
-        "Bovada": {
-          "line": 5.5,
-          "over": 150,
-          "under": -200
-        }
-      },
-      "shai gilgeous-alexander::Assists": {
-        "FanDuel": {
-          "line": 5.5,
-          "over": -120,
-          "under": -110
-        },
-        "DraftKings": {
-          "line": 5.5,
-          "over": -116,
-          "under": -113
-        },
-        "BetOnline.ag": {
-          "line": 5.5,
-          "over": -119,
-          "under": -109
-        },
-        "BetRivers": {
-          "line": 5.5,
-          "over": -124,
-          "under": -109
-        },
-        "Bovada": {
-          "line": 4.5,
-          "over": 165,
-          "under": -220
-        }
-      },
-      "kingston flemings::Assists": {
-        "FanDuel": {
-          "line": 6.5,
-          "over": 104,
-          "under": -138
-        },
-        "DraftKings": {
-          "line": 6.5,
-          "over": 109,
-          "under": -144
-        },
-        "BetOnline.ag": {
-          "line": 6.5,
-          "over": 110,
-          "under": -143
-        },
-        "BetRivers": {
-          "line": 6.5,
-          "over": -103,
-          "under": -132
-        },
-        "Bovada": {
-          "line": 5.5,
-          "over": 200,
-          "under": -275
-        }
-      },
-      "onyeka okongwu::Assists": {
-        "FanDuel": {
-          "line": 2.5,
-          "over": -114,
-          "under": -114
-        },
-        "DraftKings": {
-          "line": 2.5,
-          "over": -116,
-          "under": -114
-        },
-        "BetOnline.ag": {
-          "line": 2.5,
-          "over": -114,
-          "under": -114
-        },
-        "BetRivers": {
-          "line": 2.5,
-          "over": -114,
-          "under": -118
-        },
-        "Bovada": {
-          "line": 2.5,
-          "over": -115,
-          "under": -115
-        }
-      },
-      "jared mccain::Assists": {
-        "FanDuel": {
-          "line": 2.5,
-          "over": 154,
+          "over": 155,
           "under": -210
         },
-        "DraftKings": {
+        "BetMGM": {
           "line": 1.5,
-          "over": -193,
-          "under": 146
-        },
-        "BetOnline.ag": {
-          "line": 1.5,
-          "over": -192,
-          "under": 146
-        },
-        "BetRivers": {
-          "line": 1.5,
-          "over": -200,
-          "under": 143
-        },
-        "Bovada": {
-          "line": 1.5,
-          "over": 150,
-          "under": -200
+          "over": -190,
+          "under": 140
         }
       },
       "aday mara::Assists": {
@@ -72227,225 +72657,290 @@
         },
         "DraftKings": {
           "line": 1.5,
-          "over": -155,
-          "under": 118
+          "over": -169,
+          "under": 128
         },
         "BetOnline.ag": {
           "line": 1.5,
-          "over": -156,
-          "under": 121
+          "over": -147,
+          "under": 114
         },
         "BetRivers": {
           "line": 1.5,
-          "over": -150,
-          "under": 110
+          "over": -177,
+          "under": 128
         },
         "Bovada": {
           "line": 1.5,
-          "over": 185,
-          "under": -250
+          "over": 170,
+          "under": -230
+        },
+        "BetMGM": {
+          "line": 1.5,
+          "over": -165,
+          "under": 125
         }
       },
       "zuby ejiofor::Points": {
         "FanDuel": {
           "line": 7.5,
-          "over": -106,
+          "over": -102,
           "under": -125
         },
         "DraftKings": {
           "line": 7.5,
-          "over": -106,
-          "under": -120
+          "over": -110,
+          "under": -116
         },
         "BetOnline.ag": {
           "line": 7.5,
-          "over": -105,
-          "under": -123
+          "over": -106,
+          "under": -122
         },
         "BetRivers": {
-          "line": 6.5,
-          "over": -132,
-          "under": -103
+          "line": 7.5,
+          "over": -106,
+          "under": -129
         },
         "Bovada": {
           "line": 5.5,
           "over": 175,
           "under": -240
+        },
+        "BetMGM": {
+          "line": 7.5,
+          "over": -110,
+          "under": -120
         }
       },
       "isaiah hartenstein::Points": {
         "FanDuel": {
           "line": 9.5,
-          "over": -114,
-          "under": -114
+          "over": -108,
+          "under": -118
         },
         "DraftKings": {
           "line": 9.5,
-          "over": -120,
-          "under": -107
+          "over": -118,
+          "under": -108
         },
         "BetOnline.ag": {
           "line": 9.5,
-          "over": -116,
-          "under": -111
+          "over": -118,
+          "under": -110
         },
         "BetRivers": {
           "line": 9.5,
-          "over": -109,
-          "under": -124
+          "over": -122,
+          "under": -110
         },
         "Bovada": {
           "line": 7.5,
           "over": 200,
           "under": -275
+        },
+        "BetMGM": {
+          "line": 9.5,
+          "over": -120,
+          "under": -110
         }
       },
       "corey kispert::Points": {
         "FanDuel": {
           "line": 13.5,
-          "over": -132,
-          "under": 100
+          "over": -113,
+          "under": -113
         },
         "DraftKings": {
-          "line": 14.5,
-          "over": -109,
-          "under": -116
+          "line": 13.5,
+          "over": -117,
+          "under": -109
         },
         "BetOnline.ag": {
           "line": 14.5,
-          "over": -110,
-          "under": -118
+          "over": 106,
+          "under": -137
         },
         "BetRivers": {
-          "line": 13.5,
-          "over": -127,
-          "under": -108
+          "line": 14.5,
+          "over": -103,
+          "under": -132
         },
         "Bovada": {
-          "line": 11.5,
-          "over": 185,
-          "under": -250
+          "line": 10.5,
+          "over": 175,
+          "under": -240
+        },
+        "BetMGM": {
+          "line": 14.5,
+          "over": -105,
+          "under": -125
         }
       },
       "luguentz dort::Points": {
         "FanDuel": {
           "line": 12.5,
-          "over": -102,
-          "under": -130
+          "over": 100,
+          "under": -128
         },
         "DraftKings": {
           "line": 12.5,
-          "over": -104,
-          "under": -123
+          "over": -112,
+          "under": -114
         },
         "BetOnline.ag": {
           "line": 12.5,
-          "over": -102,
-          "under": -127
+          "over": -103,
+          "under": -125
         },
         "BetRivers": {
           "line": 11.5,
-          "over": -122,
-          "under": -110
+          "over": -134,
+          "under": 100
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -105,
+          "under": -125
+        },
+        "Bovada": {
+          "line": 9.5,
+          "over": 190,
+          "under": -260
         }
       },
       "onyeka okongwu::Points": {
         "FanDuel": {
           "line": 14.5,
-          "over": -122,
-          "under": -108
+          "over": -125,
+          "under": -102
         },
         "DraftKings": {
           "line": 15.5,
-          "over": -105,
-          "under": -121
+          "over": -111,
+          "under": -115
         },
         "BetOnline.ag": {
           "line": 14.5,
-          "over": -120,
-          "under": -108
+          "over": -132,
+          "under": 102
         },
         "BetRivers": {
           "line": 14.5,
-          "over": -117,
-          "under": -115
+          "over": -129,
+          "under": -106
+        },
+        "BetMGM": {
+          "line": 14.5,
+          "over": -125,
+          "under": -105
+        },
+        "Bovada": {
+          "line": 12.5,
+          "over": 185,
+          "under": -250
         }
       },
       "kenrich williams::Points": {
         "FanDuel": {
           "line": 10.5,
-          "over": -114,
-          "under": -114
+          "over": -115,
+          "under": -111
         },
         "DraftKings": {
           "line": 10.5,
-          "over": -106,
-          "under": -121
+          "over": -113,
+          "under": -112
         },
         "BetOnline.ag": {
           "line": 10.5,
-          "over": -110,
-          "under": -118
+          "over": -118,
+          "under": -110
         },
         "BetRivers": {
           "line": 10.5,
-          "over": -108,
-          "under": -125
+          "over": -115,
+          "under": -117
+        },
+        "BetMGM": {
+          "line": 10.5,
+          "over": -125,
+          "under": -105
+        },
+        "Bovada": {
+          "line": 8.5,
+          "over": 200,
+          "under": -275
         }
       },
       "kingston flemings::Points": {
         "FanDuel": {
           "line": 12.5,
-          "over": -114,
-          "under": -114
+          "over": -118,
+          "under": -108
         },
         "DraftKings": {
           "line": 12.5,
-          "over": -121,
-          "under": -105
+          "over": -128,
+          "under": 100
         },
         "BetOnline.ag": {
           "line": 12.5,
-          "over": -119,
-          "under": -109
+          "over": -123,
+          "under": -105
         },
         "BetRivers": {
-          "line": 12.5,
-          "over": -125,
-          "under": -109
+          "line": 13.5,
+          "over": -110,
+          "under": -122
         },
         "Bovada": {
           "line": 10.5,
-          "over": 170,
-          "under": -230
+          "over": 210,
+          "under": -290
+        },
+        "BetMGM": {
+          "line": 13.5,
+          "over": -105,
+          "under": -125
         }
       },
       "jared mccain::Points": {
         "FanDuel": {
           "line": 16.5,
-          "over": -118,
-          "under": -110
+          "over": -113,
+          "under": -113
         },
         "DraftKings": {
-          "line": 16.5,
-          "over": -111,
-          "under": -115
+          "line": 17.5,
+          "over": -103,
+          "under": -124
         },
         "BetOnline.ag": {
           "line": 16.5,
-          "over": -116,
-          "under": -111
+          "over": -122,
+          "under": -106
         },
         "BetRivers": {
           "line": 16.5,
-          "over": -114,
-          "under": -118
+          "over": -127,
+          "under": -107
+        },
+        "BetMGM": {
+          "line": 16.5,
+          "over": -125,
+          "under": -105
+        },
+        "Bovada": {
+          "line": 14.5,
+          "over": 185,
+          "under": -250
         }
       },
       "shai gilgeous-alexander::Points": {
         "FanDuel": {
           "line": 30.5,
-          "over": -128,
+          "over": -122,
           "under": -104
         },
         "DraftKings": {
@@ -72460,270 +72955,217 @@
         },
         "BetRivers": {
           "line": 31.5,
-          "over": -109,
-          "under": -124
+          "over": -120,
+          "under": -113
+        },
+        "BetMGM": {
+          "line": 30.5,
+          "over": -125,
+          "under": -105
+        },
+        "Bovada": {
+          "line": 26.5,
+          "over": 185,
+          "under": -250
         }
       },
       "bennett stirtz::Points": {
         "FanDuel": {
           "line": 10.5,
           "over": 100,
-          "under": -132
+          "under": -128
         },
         "DraftKings": {
           "line": 10.5,
-          "over": -107,
-          "under": -119
+          "over": -109,
+          "under": -117
         },
         "BetOnline.ag": {
           "line": 10.5,
-          "over": -102,
-          "under": -127
+          "over": -103,
+          "under": -125
         },
         "BetRivers": {
-          "line": 9.5,
-          "over": -125,
-          "under": -108
+          "line": 10.5,
+          "over": -103,
+          "under": -132
+        },
+        "BetMGM": {
+          "line": 10.5,
+          "over": -111,
+          "under": -120
+        },
+        "Bovada": {
+          "line": 8.5,
+          "over": 210,
+          "under": -290
         }
       },
       "nickeil alexander-walker::Points": {
         "FanDuel": {
           "line": 22.5,
-          "over": -122,
-          "under": -108
+          "over": -120,
+          "under": -106
         },
         "DraftKings": {
-          "line": 22.5,
-          "over": -114,
-          "under": -112
+          "line": 23.5,
+          "over": -104,
+          "under": -122
         },
         "BetOnline.ag": {
           "line": 22.5,
-          "over": -119,
-          "under": -109
+          "over": -120,
+          "under": -108
         },
         "BetRivers": {
+          "line": 23.5,
+          "over": -112,
+          "under": -121
+        },
+        "BetMGM": {
           "line": 22.5,
-          "over": -118,
-          "under": -114
+          "over": -120,
+          "under": -110
+        },
+        "Bovada": {
+          "line": 19.5,
+          "over": 205,
+          "under": -280
         }
       },
       "dyson daniels::Points": {
         "FanDuel": {
           "line": 10.5,
-          "over": -122,
-          "under": -108
+          "over": -125,
+          "under": -102
         },
         "DraftKings": {
-          "line": 10.5,
-          "over": -122,
-          "under": -105
+          "line": 11.5,
+          "over": 100,
+          "under": -128
         },
         "BetOnline.ag": {
           "line": 10.5,
-          "over": -122,
-          "under": -106
+          "over": -125,
+          "under": -103
         },
         "BetRivers": {
-          "line": 10.5,
-          "over": -120,
-          "under": -113
+          "line": 11.5,
+          "over": -112,
+          "under": -121
+        },
+        "BetMGM": {
+          "line": 11.5,
+          "over": -105,
+          "under": -125
+        },
+        "Bovada": {
+          "line": 8.5,
+          "over": 170,
+          "under": -230
         }
       },
       "aday mara::Points": {
         "FanDuel": {
           "line": 12.5,
-          "over": -106,
-          "under": -125
+          "over": -111,
+          "under": -115
         },
         "DraftKings": {
           "line": 12.5,
-          "over": -106,
-          "under": -120
+          "over": -104,
+          "under": -123
         },
         "BetOnline.ag": {
           "line": 12.5,
-          "over": -106,
-          "under": -122
+          "over": -105,
+          "under": -123
         },
         "BetRivers": {
           "line": 12.5,
-          "over": -106,
-          "under": -129
+          "over": -114,
+          "under": -118
         },
         "Bovada": {
           "line": 9.5,
-          "over": 155,
-          "under": -210
+          "over": 205,
+          "under": -280
+        },
+        "BetMGM": {
+          "line": 11.5,
+          "over": -135,
+          "under": 100
         }
       },
       "isaiah hartenstein::Rebounds": {
         "FanDuel": {
           "line": 11.5,
-          "over": -112,
-          "under": -118
+          "over": 114,
+          "under": -146
         },
         "DraftKings": {
-          "line": 11.5,
-          "over": -104,
-          "under": -126
+          "line": 10.5,
+          "over": -133,
+          "under": 101
         },
         "BetOnline.ag": {
           "line": 11.5,
-          "over": -109,
-          "under": -119
+          "over": 110,
+          "under": -143
         },
         "BetRivers": {
           "line": 11.5,
-          "over": -110,
-          "under": -124
+          "over": -104,
+          "under": -130
         },
         "Bovada": {
           "line": 9.5,
-          "over": 145,
-          "under": -190
+          "over": 180,
+          "under": -245
+        },
+        "BetMGM": {
+          "line": 11.5,
+          "over": -105,
+          "under": -125
         }
       },
       "luguentz dort::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": -104,
-          "under": -128
+          "over": -113,
+          "under": -113
         },
         "DraftKings": {
           "line": 3.5,
-          "over": -105,
-          "under": -125
+          "over": 103,
+          "under": -136
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": -102,
-          "under": -127
+          "over": -106,
+          "under": -122
         },
         "BetRivers": {
           "line": 3.5,
-          "over": -104,
-          "under": -130
+          "over": -112,
+          "under": -121
         },
         "Bovada": {
           "line": 2.5,
-          "over": 200,
-          "under": -275
+          "over": 215,
+          "under": -295
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -110,
+          "under": -120
         }
       },
       "nickeil alexander-walker::Rebounds": {
         "FanDuel": {
           "line": 3.5,
           "over": -104,
-          "under": -128
-        },
-        "DraftKings": {
-          "line": 3.5,
-          "over": -124,
-          "under": -106
-        },
-        "BetOnline.ag": {
-          "line": 3.5,
-          "over": -115,
-          "under": -112
-        },
-        "BetRivers": {
-          "line": 3.5,
-          "over": -107,
-          "under": -127
-        },
-        "Bovada": {
-          "line": 3.5,
-          "over": 165,
-          "under": -220
-        }
-      },
-      "dyson daniels::Rebounds": {
-        "FanDuel": {
-          "line": 8.5,
-          "over": -136,
-          "under": 102
-        },
-        "DraftKings": {
-          "line": 8.5,
-          "over": -127,
-          "under": -103
-        },
-        "BetOnline.ag": {
-          "line": 8.5,
-          "over": -130,
-          "under": 100
-        },
-        "BetRivers": {
-          "line": 8.5,
-          "over": -129,
-          "under": -105
-        },
-        "Bovada": {
-          "line": 7.5,
-          "over": 205,
-          "under": -280
-        }
-      },
-      "shai gilgeous-alexander::Rebounds": {
-        "FanDuel": {
-          "line": 3.5,
-          "over": -166,
-          "under": 124
-        },
-        "DraftKings": {
-          "line": 4.5,
-          "over": 102,
-          "under": -134
-        },
-        "BetOnline.ag": {
-          "line": 4.5,
-          "over": 103,
-          "under": -133
-        },
-        "BetRivers": {
-          "line": 3.5,
-          "over": -155,
-          "under": 114
-        },
-        "Bovada": {
-          "line": 3.5,
-          "over": 200,
-          "under": -275
-        }
-      },
-      "kingston flemings::Rebounds": {
-        "FanDuel": {
-          "line": 3.5,
-          "over": -136,
-          "under": 102
-        },
-        "DraftKings": {
-          "line": 3.5,
-          "over": -138,
-          "under": 105
-        },
-        "BetOnline.ag": {
-          "line": 3.5,
-          "over": -135,
-          "under": 105
-        },
-        "BetRivers": {
-          "line": 3.5,
-          "over": -124,
-          "under": -109
-        },
-        "Bovada": {
-          "line": 3.5,
-          "over": 150,
-          "under": -200
-        }
-      },
-      "corey kispert::Rebounds": {
-        "FanDuel": {
-          "line": 3.5,
-          "over": -118,
-          "under": -112
+          "under": -122
         },
         "DraftKings": {
           "line": 3.5,
@@ -72732,25 +73174,158 @@
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": -111,
-          "under": -116
+          "over": -109,
+          "under": -119
         },
         "BetRivers": {
           "line": 3.5,
-          "over": -113,
-          "under": -120
+          "over": 100,
+          "under": -136
         },
         "Bovada": {
           "line": 2.5,
           "over": 180,
           "under": -245
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -120,
+          "under": -110
+        }
+      },
+      "dyson daniels::Rebounds": {
+        "FanDuel": {
+          "line": 8.5,
+          "over": -125,
+          "under": -102
+        },
+        "DraftKings": {
+          "line": 8.5,
+          "over": -118,
+          "under": -112
+        },
+        "BetOnline.ag": {
+          "line": 8.5,
+          "over": -114,
+          "under": -114
+        },
+        "BetRivers": {
+          "line": 8.5,
+          "over": -130,
+          "under": -104
+        },
+        "Bovada": {
+          "line": 7.5,
+          "over": 215,
+          "under": -295
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": -115,
+          "under": -115
+        }
+      },
+      "shai gilgeous-alexander::Rebounds": {
+        "FanDuel": {
+          "line": 3.5,
+          "over": -156,
+          "under": 122
+        },
+        "DraftKings": {
+          "line": 4.5,
+          "over": 122,
+          "under": -161
+        },
+        "BetOnline.ag": {
+          "line": 3.5,
+          "over": -167,
+          "under": 127
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": -148,
+          "under": 108
+        },
+        "Bovada": {
+          "line": 3.5,
+          "over": 120,
+          "under": -160
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": 110,
+          "under": -150
+        }
+      },
+      "kingston flemings::Rebounds": {
+        "FanDuel": {
+          "line": 3.5,
+          "over": -130,
+          "under": 102
+        },
+        "DraftKings": {
+          "line": 3.5,
+          "over": -126,
+          "under": -104
+        },
+        "BetOnline.ag": {
+          "line": 3.5,
+          "over": -133,
+          "under": 103
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": -120,
+          "under": -113
+        },
+        "Bovada": {
+          "line": 3.5,
+          "over": 165,
+          "under": -220
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -155,
+          "under": 115
+        }
+      },
+      "corey kispert::Rebounds": {
+        "FanDuel": {
+          "line": 3.5,
+          "over": -102,
+          "under": -125
+        },
+        "DraftKings": {
+          "line": 3.5,
+          "over": 105,
+          "under": -138
+        },
+        "BetOnline.ag": {
+          "line": 3.5,
+          "over": 103,
+          "under": -133
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": 104,
+          "under": -139
+        },
+        "Bovada": {
+          "line": 2.5,
+          "over": 215,
+          "under": -295
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 100,
+          "under": -135
         }
       },
       "zuby ejiofor::Rebounds": {
         "FanDuel": {
           "line": 4.5,
-          "over": 124,
-          "under": -166
+          "over": 120,
+          "under": -154
         },
         "DraftKings": {
           "line": 4.5,
@@ -72759,165 +73334,195 @@
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": 124,
-          "under": -161
+          "over": 105,
+          "under": -135
         },
         "BetRivers": {
-          "line": 3.5,
-          "over": -137,
-          "under": 102
+          "line": 4.5,
+          "over": 118,
+          "under": -159
         },
         "Bovada": {
           "line": 3.5,
           "over": 120,
           "under": -160
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": 115,
+          "under": -155
         }
       },
       "jared mccain::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": 146,
-          "under": -198
+          "over": 144,
+          "under": -186
         },
         "DraftKings": {
           "line": 3.5,
-          "over": 126,
-          "under": -166
+          "over": 132,
+          "under": -175
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": 134,
-          "under": -175
+          "over": 132,
+          "under": -172
         },
         "BetRivers": {
           "line": 3.5,
-          "over": 130,
-          "under": -180
+          "over": 135,
+          "under": -186
         },
         "Bovada": {
           "line": 2.5,
-          "over": 125,
-          "under": -165
+          "over": 130,
+          "under": -170
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 120,
+          "under": -160
         }
       },
       "onyeka okongwu::Rebounds": {
         "FanDuel": {
           "line": 7.5,
-          "over": -114,
-          "under": -114
+          "over": -111,
+          "under": -115
         },
         "DraftKings": {
           "line": 7.5,
-          "over": -125,
-          "under": -106
+          "over": -110,
+          "under": -119
         },
         "BetOnline.ag": {
           "line": 7.5,
-          "over": -118,
-          "under": -110
+          "over": -110,
+          "under": -118
         },
         "BetRivers": {
           "line": 7.5,
-          "over": -112,
-          "under": -121
+          "over": -103,
+          "under": -132
         },
         "Bovada": {
           "line": 6.5,
-          "over": 135,
-          "under": -180
+          "over": 150,
+          "under": -200
+        },
+        "BetMGM": {
+          "line": 7.5,
+          "over": -105,
+          "under": -125
         }
       },
       "aday mara::Rebounds": {
         "FanDuel": {
           "line": 7.5,
-          "over": -154,
-          "under": 116
+          "over": -128,
+          "under": 100
         },
         "DraftKings": {
           "line": 7.5,
-          "over": -146,
-          "under": 111
+          "over": -139,
+          "under": 106
         },
         "BetOnline.ag": {
           "line": 7.5,
-          "over": -145,
-          "under": 112
+          "over": -135,
+          "under": 105
         },
         "BetRivers": {
           "line": 8.5,
-          "over": 105,
-          "under": -141
+          "over": 110,
+          "under": -150
         },
         "Bovada": {
           "line": 6.5,
-          "over": 185,
-          "under": -250
+          "over": 200,
+          "under": -275
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": 105,
+          "under": -145
         }
       },
       "kenrich williams::Rebounds": {
         "FanDuel": {
           "line": 4.5,
-          "over": -122,
+          "over": -118,
           "under": -108
         },
         "DraftKings": {
           "line": 4.5,
-          "over": -132,
-          "under": 101
+          "over": -117,
+          "under": -113
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": -127,
-          "under": -102
+          "over": -123,
+          "under": -104
         },
         "BetRivers": {
           "line": 4.5,
-          "over": -120,
-          "under": -113
+          "over": -117,
+          "under": -115
         },
         "Bovada": {
           "line": 3.5,
-          "over": 145,
-          "under": -190
+          "over": 165,
+          "under": -220
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -135,
+          "under": 100
         }
       },
       "derik queen::Assists": {
         "FanDuel": {
           "line": 2.5,
-          "over": 140,
-          "under": -188
+          "over": 136,
+          "under": -174
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": 134,
-          "under": -175
+          "over": 136,
+          "under": -179
         },
         "Bovada": {
           "line": 1.5,
-          "over": 130,
-          "under": -170
+          "over": 135,
+          "under": -180
         },
         "DraftKings": {
           "line": 2.5,
-          "over": 129,
-          "under": -170
+          "over": 134,
+          "under": -178
         },
         "BetRivers": {
           "line": 2.5,
-          "over": 128,
-          "under": -175
+          "over": 123,
+          "under": -167
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": 135,
+          "under": -185
         }
       },
       "jeremiah fears::Assists": {
         "FanDuel": {
           "line": 4.5,
-          "over": 116,
-          "under": -154
+          "over": -108,
+          "under": -118
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": 106,
-          "under": -137
+          "over": -102,
+          "under": -127
         },
         "Bovada": {
           "line": 3.5,
@@ -72933,13 +73538,18 @@
           "line": 4.5,
           "over": -112,
           "under": -121
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -105,
+          "under": -125
         }
       },
       "zion williamson::Assists": {
         "FanDuel": {
           "line": 3.5,
-          "over": 138,
-          "under": -186
+          "over": 120,
+          "under": -154
         },
         "BetOnline.ag": {
           "line": 2.5,
@@ -72948,45 +73558,55 @@
         },
         "Bovada": {
           "line": 2.5,
-          "over": 130,
-          "under": -170
+          "over": 135,
+          "under": -180
         },
         "DraftKings": {
-          "line": 3.5,
-          "over": 129,
-          "under": -171
+          "line": 2.5,
+          "over": -177,
+          "under": 134
         },
         "BetRivers": {
           "line": 2.5,
-          "over": -162,
-          "under": 118
+          "over": -182,
+          "under": 133
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -190,
+          "under": 140
         }
       },
       "jalen green::Assists": {
         "FanDuel": {
           "line": 3.5,
           "over": -104,
-          "under": -128
+          "under": -122
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": 100,
-          "under": -130
+          "over": 102,
+          "under": -132
         },
         "Bovada": {
           "line": 2.5,
-          "over": 100,
-          "under": -130
+          "over": 105,
+          "under": -135
         },
         "DraftKings": {
           "line": 3.5,
-          "over": 100,
-          "under": -131
+          "over": 104,
+          "under": -137
         },
         "BetRivers": {
           "line": 3.5,
-          "over": -104,
-          "under": -130
+          "over": -106,
+          "under": -129
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 105,
+          "under": -140
         }
       },
       "michael porter::Assists": {
@@ -72997,23 +73617,28 @@
         },
         "BetOnline.ag": {
           "line": 1.5,
-          "over": -175,
-          "under": 135
+          "over": -167,
+          "under": 127
         },
         "Bovada": {
           "line": 1.5,
-          "over": 165,
-          "under": -220
+          "over": 170,
+          "under": -230
         },
         "DraftKings": {
           "line": 1.5,
-          "over": -177,
-          "under": 134
+          "over": -172,
+          "under": 130
         },
         "BetRivers": {
           "line": 1.5,
           "over": -186,
           "under": 135
+        },
+        "BetMGM": {
+          "line": 1.5,
+          "over": -155,
+          "under": 115
         }
       },
       "julian champagnie::Assists": {
@@ -73024,8 +73649,8 @@
         },
         "BetOnline.ag": {
           "line": 1.5,
-          "over": -145,
-          "under": 111
+          "over": -141,
+          "under": 108
         },
         "Bovada": {
           "line": 1.5,
@@ -73034,128 +73659,153 @@
         },
         "DraftKings": {
           "line": 1.5,
-          "over": -149,
-          "under": 113
+          "over": -151,
+          "under": 114
         },
         "BetRivers": {
           "line": 1.5,
           "over": -141,
           "under": 105
+        },
+        "BetMGM": {
+          "line": 1.5,
+          "over": -135,
+          "under": 100
         }
       },
       "stephon castle::Assists": {
         "FanDuel": {
           "line": 7.5,
-          "over": -148,
+          "over": -142,
           "under": 112
         },
         "BetOnline.ag": {
-          "line": 8.5,
-          "over": 104,
-          "under": -135
+          "line": 7.5,
+          "over": -141,
+          "under": 108
         },
         "Bovada": {
-          "line": 7.5,
-          "over": 175,
-          "under": -240
+          "line": 6.5,
+          "over": 190,
+          "under": -260
         },
         "DraftKings": {
           "line": 8.5,
-          "over": 103,
-          "under": -135
+          "over": 112,
+          "under": -148
         },
         "BetRivers": {
-          "line": 7.5,
-          "over": -157,
-          "under": 114
+          "line": 8.5,
+          "over": -103,
+          "under": -132
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": 105,
+          "under": -140
         }
       },
       "dylan harper::Assists": {
         "FanDuel": {
           "line": 4.5,
-          "over": -166,
-          "under": 124
+          "over": -140,
+          "under": 110
         },
         "BetOnline.ag": {
-          "line": 5.5,
-          "over": 117,
-          "under": -152
+          "line": 4.5,
+          "over": -152,
+          "under": 117
         },
         "Bovada": {
           "line": 4.5,
-          "over": 115,
-          "under": -150
+          "over": 125,
+          "under": -165
         },
         "DraftKings": {
-          "line": 5.5,
-          "over": 116,
-          "under": -153
+          "line": 4.5,
+          "over": -157,
+          "under": 119
         },
         "BetRivers": {
           "line": 4.5,
-          "over": -148,
-          "under": 108
+          "over": -143,
+          "under": 106
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -155,
+          "under": 115
         }
       },
       "devin vassell::Assists": {
         "FanDuel": {
           "line": 3.5,
           "over": 142,
-          "under": -192
+          "under": -184
         },
         "BetOnline.ag": {
-          "line": 2.5,
-          "over": -167,
-          "under": 128
+          "line": 3.5,
+          "over": 144,
+          "under": -189
         },
         "Bovada": {
           "line": 2.5,
-          "over": 145,
-          "under": -190
+          "over": 150,
+          "under": -200
         },
         "DraftKings": {
           "line": 2.5,
-          "over": -165,
-          "under": 125
+          "over": -160,
+          "under": 121
         },
         "BetRivers": {
           "line": 3.5,
-          "over": 132,
-          "under": -180
+          "over": 138,
+          "under": -190
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": 135,
+          "under": -185
         }
       },
       "victor wembanyama::Assists": {
         "FanDuel": {
           "line": 2.5,
-          "over": -118,
-          "under": -112
+          "over": -132,
+          "under": 104
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": -127,
-          "under": -102
+          "over": -133,
+          "under": 103
         },
         "Bovada": {
           "line": 2.5,
-          "over": 175,
-          "under": -240
+          "over": 190,
+          "under": -260
         },
         "DraftKings": {
           "line": 2.5,
-          "over": -136,
-          "under": 103
+          "over": -127,
+          "under": -104
         },
         "BetRivers": {
           "line": 2.5,
-          "over": -136,
-          "under": 100
+          "over": -152,
+          "under": 112
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -140,
+          "under": 105
         }
       },
       "jeremiah fears::Points": {
         "FanDuel": {
           "line": 12.5,
           "over": -122,
-          "under": -108
+          "under": -104
         },
         "BetOnline.ag": {
           "line": 12.5,
@@ -73163,26 +73813,31 @@
           "under": -109
         },
         "Bovada": {
-          "line": 10.5,
-          "over": 180,
-          "under": -245
+          "line": 9.5,
+          "over": 190,
+          "under": -260
         },
         "DraftKings": {
           "line": 12.5,
-          "over": -116,
-          "under": -110
+          "over": -113,
+          "under": -112
         },
         "BetRivers": {
           "line": 12.5,
-          "over": -112,
-          "under": -121
+          "over": -110,
+          "under": -122
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -120,
+          "under": -111
         }
       },
       "derik queen::Points": {
         "FanDuel": {
           "line": 9.5,
-          "over": -130,
-          "under": -102
+          "over": -120,
+          "under": -106
         },
         "BetOnline.ag": {
           "line": 9.5,
@@ -73191,187 +73846,222 @@
         },
         "Bovada": {
           "line": 7.5,
-          "over": 175,
-          "under": -240
+          "over": 180,
+          "under": -245
         },
         "DraftKings": {
-          "line": 9.5,
-          "over": -133,
-          "under": 105
+          "line": 10.5,
+          "over": 104,
+          "under": -133
         },
         "BetRivers": {
           "line": 9.5,
-          "over": -117,
-          "under": -115
+          "over": -121,
+          "under": -112
+        },
+        "BetMGM": {
+          "line": 9.5,
+          "over": -135,
+          "under": 100
         }
       },
       "carter bryant::Points": {
         "FanDuel": {
           "line": 6.5,
-          "over": -125,
-          "under": -106
+          "over": -113,
+          "under": -113
         },
         "BetOnline.ag": {
           "line": 6.5,
-          "over": -112,
-          "under": -115
+          "over": -114,
+          "under": -114
         },
         "Bovada": {
           "line": 4.5,
-          "over": 180,
-          "under": -245
+          "over": 190,
+          "under": -260
         },
         "DraftKings": {
           "line": 6.5,
-          "over": -108,
-          "under": -119
+          "over": -103,
+          "under": -124
         },
         "BetRivers": {
-          "line": 5.5,
-          "over": -137,
-          "under": 102
+          "line": 6.5,
+          "over": -106,
+          "under": -129
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": -130,
+          "under": -105
         }
       },
       "zion williamson::Points": {
         "FanDuel": {
           "line": 20.5,
-          "over": -114,
-          "under": -114
+          "over": -113,
+          "under": -113
         },
         "BetOnline.ag": {
           "line": 20.5,
-          "over": -115,
-          "under": -112
+          "over": -116,
+          "under": -111
         },
         "Bovada": {
           "line": 17.5,
-          "over": 180,
-          "under": -245
+          "over": 190,
+          "under": -260
         },
         "DraftKings": {
           "line": 20.5,
-          "over": -122,
-          "under": -105
+          "over": -116,
+          "under": -110
         },
         "BetRivers": {
           "line": 20.5,
+          "over": -134,
+          "under": -103
+        },
+        "BetMGM": {
+          "line": 20.5,
           "over": -115,
-          "under": -118
+          "under": -115
         }
       },
       "jalen green::Points": {
         "FanDuel": {
           "line": 15.5,
-          "over": -102,
-          "under": -130
+          "over": 104,
+          "under": -132
         },
         "BetOnline.ag": {
-          "line": 13.5,
-          "over": -120,
-          "under": -108
+          "line": 15.5,
+          "over": 106,
+          "under": -137
         },
         "Bovada": {
-          "line": 10.5,
-          "over": 175,
-          "under": -240
+          "line": 11.5,
+          "over": 180,
+          "under": -245
         },
         "DraftKings": {
-          "line": 13.5,
-          "over": -116,
-          "under": -110
+          "line": 14.5,
+          "over": -113,
+          "under": -113
         },
         "BetRivers": {
           "line": 14.5,
+          "over": -118,
+          "under": -114
+        },
+        "BetMGM": {
+          "line": 14.5,
           "over": -115,
-          "under": -117
+          "under": -115
         }
       },
       "julian champagnie::Points": {
         "FanDuel": {
           "line": 10.5,
-          "over": -130,
-          "under": -102
+          "over": -128,
+          "under": 100
         },
         "BetOnline.ag": {
           "line": 10.5,
-          "over": -120,
-          "under": -108
+          "over": -123,
+          "under": -104
         },
         "Bovada": {
           "line": 8.5,
-          "over": 200,
-          "under": -275
+          "over": 180,
+          "under": -245
         },
         "DraftKings": {
           "line": 10.5,
-          "over": -112,
-          "under": -114
+          "over": -122,
+          "under": -105
         },
         "BetRivers": {
           "line": 10.5,
           "over": -129,
           "under": -106
+        },
+        "BetMGM": {
+          "line": 10.5,
+          "over": -120,
+          "under": -110
         }
       },
       "dylan harper::Points": {
         "FanDuel": {
           "line": 19.5,
-          "over": -114,
-          "under": -114
+          "over": -118,
+          "under": -108
         },
         "BetOnline.ag": {
           "line": 19.5,
-          "over": -109,
-          "under": -119
+          "over": -111,
+          "under": -116
         },
         "Bovada": {
-          "line": 15.5,
-          "over": 180,
-          "under": -245
+          "line": 16.5,
+          "over": 210,
+          "under": -290
         },
         "DraftKings": {
           "line": 19.5,
-          "over": -103,
-          "under": -124
+          "over": -111,
+          "under": -115
         },
         "BetRivers": {
           "line": 18.5,
-          "over": -127,
-          "under": -107
+          "over": -125,
+          "under": -109
+        },
+        "BetMGM": {
+          "line": 19.5,
+          "over": -115,
+          "under": -115
         }
       },
       "stephon castle::Points": {
         "FanDuel": {
           "line": 17.5,
-          "over": 102,
-          "under": -136
+          "over": 100,
+          "under": -128
         },
         "BetOnline.ag": {
           "line": 17.5,
-          "over": -101,
-          "under": -128
+          "over": -102,
+          "under": -127
         },
         "Bovada": {
-          "line": 14.5,
-          "over": 185,
-          "under": -250
+          "line": 13.5,
+          "over": 200,
+          "under": -275
         },
         "DraftKings": {
-          "line": 17.5,
-          "over": -102,
-          "under": -125
+          "line": 16.5,
+          "over": -122,
+          "under": -104
         },
         "BetRivers": {
+          "line": 16.5,
+          "over": -148,
+          "under": 108
+        },
+        "BetMGM": {
           "line": 17.5,
-          "over": -108,
-          "under": -125
+          "over": -115,
+          "under": -115
         }
       },
       "michael porter::Points": {
         "FanDuel": {
           "line": 17.5,
           "over": 100,
-          "under": -132
+          "under": -128
         },
         "BetOnline.ag": {
           "line": 17.5,
@@ -73390,20 +74080,25 @@
         },
         "BetRivers": {
           "line": 17.5,
-          "over": -108,
-          "under": -125
+          "over": -124,
+          "under": -109
+        },
+        "BetMGM": {
+          "line": 17.5,
+          "over": -110,
+          "under": -120
         }
       },
       "herb jones::Points": {
         "FanDuel": {
           "line": 5.5,
-          "over": 104,
-          "under": -138
+          "over": 102,
+          "under": -130
         },
         "BetOnline.ag": {
           "line": 5.5,
-          "over": 106,
-          "under": -137
+          "over": 102,
+          "under": -132
         },
         "Bovada": {
           "line": 3.5,
@@ -73412,317 +74107,121 @@
         },
         "DraftKings": {
           "line": 4.5,
-          "over": -141,
-          "under": 111
+          "over": -144,
+          "under": 112
         },
         "BetRivers": {
           "line": 5.5,
-          "over": -106,
-          "under": -129
+          "over": -104,
+          "under": -130
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": -105,
+          "under": -125
         }
       },
       "devin vassell::Points": {
         "FanDuel": {
           "line": 11.5,
-          "over": -118,
-          "under": -112
+          "over": -115,
+          "under": -111
         },
         "BetOnline.ag": {
           "line": 11.5,
-          "over": -122,
-          "under": -106
+          "over": -120,
+          "under": -108
         },
         "Bovada": {
           "line": 9.5,
-          "over": 170,
-          "under": -230
+          "over": 175,
+          "under": -240
         },
         "DraftKings": {
           "line": 11.5,
-          "over": -128,
-          "under": 100
+          "over": -123,
+          "under": -103
         },
         "BetRivers": {
           "line": 11.5,
           "over": -114,
           "under": -118
+        },
+        "BetMGM": {
+          "line": 11.5,
+          "over": -125,
+          "under": -105
         }
       },
       "yves missi::Points": {
         "FanDuel": {
           "line": 4.5,
           "over": -106,
-          "under": -125
+          "under": -120
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": 102,
-          "under": -132
+          "over": -102,
+          "under": -127
         },
         "Bovada": {
           "line": 2.5,
-          "over": 165,
-          "under": -220
+          "over": 155,
+          "under": -210
         },
         "DraftKings": {
           "line": 4.5,
-          "over": 109,
-          "under": -139
+          "over": 106,
+          "under": -136
         },
         "BetRivers": {
           "line": 4.5,
-          "over": -124,
-          "under": -109
+          "over": -122,
+          "under": -110
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": 105,
+          "under": -145
         }
       },
       "victor wembanyama::Points": {
         "FanDuel": {
           "line": 31.5,
-          "over": -108,
+          "over": -104,
           "under": -122
         },
         "BetOnline.ag": {
           "line": 31.5,
-          "over": -105,
-          "under": -123
+          "over": -102,
+          "under": -127
         },
         "Bovada": {
           "line": 26.5,
-          "over": 190,
-          "under": -260
+          "over": 205,
+          "under": -280
         },
         "DraftKings": {
           "line": 30.5,
-          "over": -122,
-          "under": -105
+          "over": -111,
+          "under": -114
         },
         "BetRivers": {
           "line": 31.5,
-          "over": -110,
+          "over": -109,
           "under": -124
+        },
+        "BetMGM": {
+          "line": 30.5,
+          "over": -125,
+          "under": -105
         }
       },
       "jeremiah fears::Rebounds": {
         "FanDuel": {
           "line": 4.5,
-          "over": 120,
-          "under": -160
-        },
-        "BetOnline.ag": {
-          "line": 4.5,
-          "over": 122,
-          "under": -159
-        },
-        "Bovada": {
-          "line": 3.5,
-          "over": 135,
-          "under": -180
-        },
-        "DraftKings": {
-          "line": 3.5,
-          "over": -149,
-          "under": 113
-        },
-        "BetRivers": {
-          "line": 4.5,
-          "over": 123,
-          "under": -167
-        }
-      },
-      "victor wembanyama::Rebounds": {
-        "FanDuel": {
-          "line": 12.5,
-          "over": -125,
-          "under": -106
-        },
-        "BetOnline.ag": {
-          "line": 12.5,
-          "over": -119,
-          "under": -109
-        },
-        "Bovada": {
-          "line": 11.5,
-          "over": 175,
-          "under": -240
-        },
-        "DraftKings": {
-          "line": 12.5,
-          "over": -127,
-          "under": -104
-        },
-        "BetRivers": {
-          "line": 12.5,
-          "over": -121,
-          "under": -112
-        }
-      },
-      "zion williamson::Rebounds": {
-        "FanDuel": {
-          "line": 5.5,
-          "over": -136,
-          "under": 102
-        },
-        "BetOnline.ag": {
-          "line": 5.5,
-          "over": -133,
-          "under": 103
-        },
-        "Bovada": {
-          "line": 4.5,
-          "over": 130,
-          "under": -170
-        },
-        "DraftKings": {
-          "line": 5.5,
-          "over": -138,
-          "under": 105
-        },
-        "BetRivers": {
-          "line": 5.5,
-          "over": -114,
-          "under": -118
-        }
-      },
-      "jalen green::Rebounds": {
-        "FanDuel": {
-          "line": 3.5,
-          "over": -146,
-          "under": 110
-        },
-        "BetOnline.ag": {
-          "line": 3.5,
-          "over": -141,
-          "under": 108
-        },
-        "Bovada": {
-          "line": 3.5,
-          "over": 150,
-          "under": -200
-        },
-        "DraftKings": {
-          "line": 3.5,
-          "over": -138,
-          "under": 105
-        },
-        "BetRivers": {
-          "line": 3.5,
-          "over": -157,
-          "under": 115
-        }
-      },
-      "derik queen::Rebounds": {
-        "FanDuel": {
-          "line": 6.5,
-          "over": -130,
-          "under": -102
-        },
-        "BetOnline.ag": {
-          "line": 6.5,
-          "over": -120,
-          "under": -108
-        },
-        "Bovada": {
-          "line": 5.5,
-          "over": 140,
-          "under": -185
-        },
-        "DraftKings": {
-          "line": 6.5,
-          "over": -123,
-          "under": -107
-        },
-        "BetRivers": {
-          "line": 6.5,
-          "over": -129,
-          "under": -106
-        }
-      },
-      "stephon castle::Rebounds": {
-        "FanDuel": {
-          "line": 5.5,
-          "over": -108,
-          "under": -122
-        },
-        "BetOnline.ag": {
-          "line": 5.5,
-          "over": -109,
-          "under": -119
-        },
-        "Bovada": {
-          "line": 4.5,
-          "over": 155,
-          "under": -210
-        },
-        "DraftKings": {
-          "line": 5.5,
-          "over": -115,
-          "under": -115
-        },
-        "BetRivers": {
-          "line": 5.5,
-          "over": -108,
-          "under": -125
-        }
-      },
-      "julian champagnie::Rebounds": {
-        "FanDuel": {
-          "line": 5.5,
-          "over": -125,
-          "under": -106
-        },
-        "BetOnline.ag": {
-          "line": 5.5,
-          "over": -122,
-          "under": -106
-        },
-        "Bovada": {
-          "line": 4.5,
-          "over": 140,
-          "under": -185
-        },
-        "DraftKings": {
-          "line": 5.5,
-          "over": -126,
-          "under": -105
-        },
-        "BetRivers": {
-          "line": 5.5,
-          "over": -107,
-          "under": -127
-        }
-      },
-      "michael porter::Rebounds": {
-        "FanDuel": {
-          "line": 6.5,
-          "over": 100,
-          "under": -132
-        },
-        "BetOnline.ag": {
-          "line": 6.5,
-          "over": 109,
-          "under": -141
-        },
-        "Bovada": {
-          "line": 5.5,
-          "over": 190,
-          "under": -260
-        },
-        "DraftKings": {
-          "line": 6.5,
-          "over": 111,
-          "under": -147
-        },
-        "BetRivers": {
-          "line": 5.5,
-          "over": -139,
-          "under": 102
-        }
-      },
-      "devin vassell::Rebounds": {
-        "FanDuel": {
-          "line": 4.5,
-          "over": 120,
-          "under": -160
+          "over": 126,
+          "under": -162
         },
         "BetOnline.ag": {
           "line": 4.5,
@@ -73731,18 +74230,279 @@
         },
         "Bovada": {
           "line": 3.5,
-          "over": 120,
-          "under": -160
+          "over": 125,
+          "under": -165
         },
         "DraftKings": {
+          "line": 3.5,
+          "over": -163,
+          "under": 123
+        },
+        "BetRivers": {
           "line": 4.5,
-          "over": 119,
-          "under": -158
+          "over": 123,
+          "under": -167
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -160,
+          "under": 120
+        }
+      },
+      "victor wembanyama::Rebounds": {
+        "FanDuel": {
+          "line": 12.5,
+          "over": -111,
+          "under": -115
+        },
+        "BetOnline.ag": {
+          "line": 12.5,
+          "over": -110,
+          "under": -118
+        },
+        "Bovada": {
+          "line": 11.5,
+          "over": 175,
+          "under": -240
+        },
+        "DraftKings": {
+          "line": 12.5,
+          "over": -126,
+          "under": -104
+        },
+        "BetRivers": {
+          "line": 12.5,
+          "over": -114,
+          "under": -118
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -105,
+          "under": -125
+        }
+      },
+      "zion williamson::Rebounds": {
+        "FanDuel": {
+          "line": 5.5,
+          "over": -113,
+          "under": -113
+        },
+        "BetOnline.ag": {
+          "line": 5.5,
+          "over": -114,
+          "under": -114
+        },
+        "Bovada": {
+          "line": 4.5,
+          "over": 145,
+          "under": -190
+        },
+        "DraftKings": {
+          "line": 5.5,
+          "over": -118,
+          "under": -112
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": -118,
+          "under": -114
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": -110,
+          "under": -120
+        }
+      },
+      "jalen green::Rebounds": {
+        "FanDuel": {
+          "line": 3.5,
+          "over": -142,
+          "under": 112
+        },
+        "BetOnline.ag": {
+          "line": 3.5,
+          "over": -137,
+          "under": 106
+        },
+        "Bovada": {
+          "line": 3.5,
+          "over": 140,
+          "under": -185
+        },
+        "DraftKings": {
+          "line": 3.5,
+          "over": -143,
+          "under": 109
         },
         "BetRivers": {
           "line": 3.5,
-          "over": -152,
-          "under": 112
+          "over": -155,
+          "under": 114
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -130,
+          "under": -105
+        }
+      },
+      "derik queen::Rebounds": {
+        "FanDuel": {
+          "line": 6.5,
+          "over": -115,
+          "under": -111
+        },
+        "BetOnline.ag": {
+          "line": 6.5,
+          "over": -120,
+          "under": -108
+        },
+        "Bovada": {
+          "line": 5.5,
+          "over": 130,
+          "under": -170
+        },
+        "DraftKings": {
+          "line": 6.5,
+          "over": -132,
+          "under": 101
+        },
+        "BetRivers": {
+          "line": 6.5,
+          "over": -130,
+          "under": -105
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": -125,
+          "under": -105
+        }
+      },
+      "stephon castle::Rebounds": {
+        "FanDuel": {
+          "line": 5.5,
+          "over": -106,
+          "under": -120
+        },
+        "BetOnline.ag": {
+          "line": 5.5,
+          "over": -102,
+          "under": -127
+        },
+        "Bovada": {
+          "line": 4.5,
+          "over": 165,
+          "under": -220
+        },
+        "DraftKings": {
+          "line": 5.5,
+          "over": -112,
+          "under": -117
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": -121,
+          "under": -112
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": 100,
+          "under": -135
+        }
+      },
+      "julian champagnie::Rebounds": {
+        "FanDuel": {
+          "line": 5.5,
+          "over": -104,
+          "under": -122
+        },
+        "BetOnline.ag": {
+          "line": 5.5,
+          "over": 110,
+          "under": -143
+        },
+        "Bovada": {
+          "line": 4.5,
+          "over": 170,
+          "under": -230
+        },
+        "DraftKings": {
+          "line": 5.5,
+          "over": -104,
+          "under": -126
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": -109,
+          "under": -124
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": -110,
+          "under": -120
+        }
+      },
+      "michael porter::Rebounds": {
+        "FanDuel": {
+          "line": 6.5,
+          "over": 116,
+          "under": -148
+        },
+        "BetOnline.ag": {
+          "line": 6.5,
+          "over": 110,
+          "under": -143
+        },
+        "Bovada": {
+          "line": 5.5,
+          "over": 170,
+          "under": -230
+        },
+        "DraftKings": {
+          "line": 6.5,
+          "over": -101,
+          "under": -130
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": -143,
+          "under": 106
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": 110,
+          "under": -150
+        }
+      },
+      "devin vassell::Rebounds": {
+        "FanDuel": {
+          "line": 4.5,
+          "over": 124,
+          "under": -158
+        },
+        "BetOnline.ag": {
+          "line": 3.5,
+          "over": -137,
+          "under": 106
+        },
+        "Bovada": {
+          "line": 3.5,
+          "over": 130,
+          "under": -170
+        },
+        "DraftKings": {
+          "line": 3.5,
+          "over": -160,
+          "under": 121
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": -157,
+          "under": 114
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -165,
+          "under": 125
         }
       },
       "herb jones::Rebounds": {
@@ -73753,30 +74513,165 @@
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": -101,
-          "under": -128
+          "over": 112,
+          "under": -145
+        },
+        "Bovada": {
+          "line": 1.5,
+          "over": 105,
+          "under": -135
+        },
+        "DraftKings": {
+          "line": 2.5,
+          "over": 105,
+          "under": -138
+        },
+        "BetRivers": {
+          "line": 2.5,
+          "over": 117,
+          "under": -159
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": 115,
+          "under": -155
+        }
+      },
+      "dylan harper::Rebounds": {
+        "FanDuel": {
+          "line": 4.5,
+          "over": -111,
+          "under": -115
+        },
+        "BetOnline.ag": {
+          "line": 4.5,
+          "over": -119,
+          "under": -109
+        },
+        "Bovada": {
+          "line": 3.5,
+          "over": 160,
+          "under": -215
+        },
+        "DraftKings": {
+          "line": 4.5,
+          "over": -120,
+          "under": -109
+        },
+        "BetRivers": {
+          "line": 4.5,
+          "over": -122,
+          "under": -110
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -120,
+          "under": -111
+        }
+      },
+      "yves missi::Rebounds": {
+        "BetOnline.ag": {
+          "line": 6.5,
+          "over": 113,
+          "under": -147
+        },
+        "Bovada": {
+          "line": 5.5,
+          "over": 200,
+          "under": -275
+        },
+        "DraftKings": {
+          "line": 6.5,
+          "over": 113,
+          "under": -149
+        },
+        "BetRivers": {
+          "line": 6.5,
+          "over": 114,
+          "under": -155
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": 105,
+          "under": -145
+        }
+      },
+      "carter bryant::Rebounds": {
+        "BetOnline.ag": {
+          "line": 4.5,
+          "over": 126,
+          "under": -164
+        },
+        "Bovada": {
+          "line": 3.5,
+          "over": 130,
+          "under": -170
+        },
+        "DraftKings": {
+          "line": 3.5,
+          "over": -155,
+          "under": 118
+        },
+        "BetRivers": {
+          "line": 4.5,
+          "over": 107,
+          "under": -148
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -155,
+          "under": 115
+        }
+      },
+      "herb jones::Assists": {
+        "BetRivers": {
+          "line": 1.5,
+          "over": -110,
+          "under": -122
+        }
+      },
+      "paul george::Assists": {
+        "FanDuel": {
+          "line": 3.5,
+          "over": -106,
+          "under": -120
+        },
+        "DraftKings": {
+          "line": 3.5,
+          "over": -110,
+          "under": -120
+        },
+        "BetOnline.ag": {
+          "line": 3.5,
+          "over": -102,
+          "under": -127
         },
         "Bovada": {
           "line": 2.5,
           "over": 200,
           "under": -275
         },
-        "DraftKings": {
-          "line": 2.5,
-          "over": -109,
-          "under": -121
-        },
         "BetRivers": {
-          "line": 2.5,
-          "over": 118,
-          "under": -159
+          "line": 3.5,
+          "over": -125,
+          "under": -108
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -105,
+          "under": -125
         }
       },
-      "dylan harper::Rebounds": {
+      "daniss jenkins::Assists": {
         "FanDuel": {
           "line": 4.5,
-          "over": -125,
-          "under": -106
+          "over": -128,
+          "under": 100
+        },
+        "DraftKings": {
+          "line": 4.5,
+          "over": -129,
+          "under": -102
         },
         "BetOnline.ag": {
           "line": 4.5,
@@ -73784,290 +74679,275 @@
           "under": 101
         },
         "Bovada": {
-          "line": 4.5,
-          "over": 130,
-          "under": -170
-        },
-        "DraftKings": {
-          "line": 4.5,
-          "over": -140,
-          "under": 107
-        },
-        "BetRivers": {
-          "line": 4.5,
-          "over": -125,
-          "under": -108
-        }
-      },
-      "yves missi::Rebounds": {
-        "BetOnline.ag": {
-          "line": 6.5,
-          "over": 115,
-          "under": -149
-        },
-        "Bovada": {
-          "line": 5.5,
-          "over": 200,
-          "under": -275
-        },
-        "DraftKings": {
-          "line": 6.5,
-          "over": 115,
-          "under": -151
-        },
-        "BetRivers": {
-          "line": 6.5,
-          "over": 110,
-          "under": -150
-        }
-      },
-      "carter bryant::Rebounds": {
-        "BetOnline.ag": {
-          "line": 4.5,
-          "over": 122,
-          "under": -159
-        },
-        "Bovada": {
-          "line": 3.5,
-          "over": 120,
-          "under": -160
-        },
-        "DraftKings": {
-          "line": 4.5,
-          "over": 121,
-          "under": -159
-        },
-        "BetRivers": {
-          "line": 4.5,
-          "over": 120,
-          "under": -162
-        }
-      },
-      "herb jones::Assists": {
-        "BetRivers": {
-          "line": 1.5,
-          "over": -109,
-          "under": -124
-        }
-      },
-      "paul george::Assists": {
-        "FanDuel": {
-          "line": 3.5,
-          "over": -104,
-          "under": -128
-        },
-        "DraftKings": {
-          "line": 3.5,
-          "over": -109,
-          "under": -121
-        },
-        "BetOnline.ag": {
-          "line": 3.5,
-          "over": -106,
-          "under": -122
-        },
-        "Bovada": {
-          "line": 3.5,
-          "over": 200,
-          "under": -275
-        }
-      },
-      "daniss jenkins::Assists": {
-        "FanDuel": {
-          "line": 4.5,
-          "over": -136,
-          "under": 102
-        },
-        "DraftKings": {
-          "line": 4.5,
-          "over": -133,
-          "under": 101
-        },
-        "BetOnline.ag": {
-          "line": 4.5,
-          "over": -132,
-          "under": 102
-        },
-        "Bovada": {
           "line": 3.5,
           "over": 150,
           "under": -200
+        },
+        "BetRivers": {
+          "line": 4.5,
+          "over": -121,
+          "under": -112
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -140,
+          "under": 105
         }
       },
       "isaiah joe::Assists": {
         "FanDuel": {
           "line": 2.5,
-          "over": -166,
-          "under": 124
+          "over": -142,
+          "under": 112
         },
         "DraftKings": {
           "line": 2.5,
-          "over": -143,
-          "under": 108
+          "over": -156,
+          "under": 118
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": -149,
-          "under": 115
+          "over": -147,
+          "under": 114
         },
         "Bovada": {
           "line": 2.5,
-          "over": 165,
-          "under": -220
+          "over": 150,
+          "under": -200
+        },
+        "BetRivers": {
+          "line": 2.5,
+          "over": -182,
+          "under": 133
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -155,
+          "under": 115
         }
       },
       "derrick white::Assists": {
         "FanDuel": {
           "line": 4.5,
-          "over": -136,
-          "under": 102
+          "over": -132,
+          "under": 104
         },
         "DraftKings": {
           "line": 4.5,
-          "over": -115,
-          "under": -115
+          "over": -120,
+          "under": -110
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": -118,
-          "under": -110
+          "over": -125,
+          "under": -103
         },
         "Bovada": {
           "line": 3.5,
-          "over": 175,
-          "under": -240
+          "over": 165,
+          "under": -220
+        },
+        "BetRivers": {
+          "line": 4.5,
+          "over": -152,
+          "under": 112
+        },
+        "BetMGM": {
+          "line": 4.5,
+          "over": -125,
+          "under": -105
         }
       },
       "ausar thompson::Assists": {
         "FanDuel": {
           "line": 5.5,
-          "over": -102,
-          "under": -130
+          "over": -104,
+          "under": -122
         },
         "DraftKings": {
           "line": 5.5,
-          "over": 108,
-          "under": -142
+          "over": -106,
+          "under": -124
         },
         "BetOnline.ag": {
           "line": 5.5,
-          "over": 107,
-          "under": -139
+          "over": -101,
+          "under": -128
         },
         "Bovada": {
           "line": 4.5,
-          "over": 210,
-          "under": -290
+          "over": 180,
+          "under": -245
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": -127,
+          "under": -108
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": 100,
+          "under": -135
         }
       },
       "jayson tatum::Assists": {
         "FanDuel": {
           "line": 5.5,
-          "over": -136,
-          "under": 102
+          "over": -156,
+          "under": 122
         },
         "DraftKings": {
-          "line": 5.5,
-          "over": -123,
-          "under": -107
+          "line": 6.5,
+          "over": 108,
+          "under": -143
         },
         "BetOnline.ag": {
           "line": 5.5,
-          "over": -125,
-          "under": -103
+          "over": -161,
+          "under": 124
         },
         "Bovada": {
-          "line": 4.5,
-          "over": 150,
-          "under": -200
+          "line": 5.5,
+          "over": 200,
+          "under": -275
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": -152,
+          "under": 112
+        },
+        "BetMGM": {
+          "line": 6.5,
+          "over": 115,
+          "under": -155
         }
       },
       "duncan robinson::Assists": {
         "FanDuel": {
           "line": 2.5,
-          "over": 134,
-          "under": -180
+          "over": 136,
+          "under": -174
         },
         "DraftKings": {
           "line": 2.5,
-          "over": 131,
-          "under": -174
+          "over": 127,
+          "under": -167
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": 134,
-          "under": -175
+          "over": 130,
+          "under": -169
         },
         "Bovada": {
           "line": 1.5,
           "over": 130,
           "under": -170
+        },
+        "BetRivers": {
+          "line": 2.5,
+          "over": 140,
+          "under": -195
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": 120,
+          "under": -160
         }
       },
       "payton pritchard::Assists": {
         "FanDuel": {
           "line": 3.5,
           "over": -136,
-          "under": 102
+          "under": 106
         },
         "DraftKings": {
           "line": 3.5,
-          "over": -125,
-          "under": -105
+          "over": -144,
+          "under": 109
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": -130,
-          "under": 101
+          "over": -141,
+          "under": 109
         },
         "Bovada": {
           "line": 3.5,
-          "over": 170,
-          "under": -230
+          "over": 150,
+          "under": -200
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": -141,
+          "under": 105
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -165,
+          "under": 125
         }
       },
       "john collins::Points": {
         "FanDuel": {
-          "line": 11.5,
-          "over": -130,
-          "under": -102
+          "line": 12.5,
+          "over": -113,
+          "under": -113
         },
         "DraftKings": {
           "line": 12.5,
-          "over": -105,
-          "under": -121
+          "over": -114,
+          "under": -111
         },
         "BetOnline.ag": {
           "line": 12.5,
-          "over": -102,
-          "under": -127
+          "over": -112,
+          "under": -115
         },
         "Bovada": {
           "line": 9.5,
-          "over": 160,
-          "under": -215
+          "over": 190,
+          "under": -260
+        },
+        "BetRivers": {
+          "line": 12.5,
+          "over": -122,
+          "under": -110
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -120,
+          "under": -110
         }
       },
       "neemias queta::Points": {
         "FanDuel": {
           "line": 9.5,
-          "over": -114,
-          "under": -114
+          "over": 102,
+          "under": -130
         },
         "DraftKings": {
-          "line": 9.5,
-          "over": -121,
-          "under": -105
+          "line": 8.5,
+          "over": -129,
+          "under": 101
         },
         "BetOnline.ag": {
           "line": 9.5,
-          "over": -119,
-          "under": -109
+          "over": 102,
+          "under": -132
         },
         "Bovada": {
-          "line": 7.5,
+          "line": 6.5,
           "over": 190,
           "under": -260
+        },
+        "BetRivers": {
+          "line": 9.5,
+          "over": -108,
+          "under": -125
+        },
+        "BetMGM": {
+          "line": 9.5,
+          "over": -110,
+          "under": -120
         }
       },
       "jalen duren::Points": {
@@ -74094,36 +74974,46 @@
       },
       "isaiah joe::Points": {
         "FanDuel": {
-          "line": 14.5,
-          "over": -112,
-          "under": -118
+          "line": 15.5,
+          "over": -102,
+          "under": -125
         },
         "DraftKings": {
-          "line": 13.5,
-          "over": -125,
-          "under": -102
+          "line": 14.5,
+          "over": -112,
+          "under": -114
         },
         "BetOnline.ag": {
-          "line": 13.5,
-          "over": -123,
-          "under": -104
+          "line": 15.5,
+          "over": 106,
+          "under": -137
         },
         "Bovada": {
           "line": 11.5,
-          "over": 215,
-          "under": -295
+          "over": 180,
+          "under": -245
+        },
+        "BetRivers": {
+          "line": 14.5,
+          "over": -136,
+          "under": 100
+        },
+        "BetMGM": {
+          "line": 14.5,
+          "over": -110,
+          "under": -120
         }
       },
       "derrick white::Points": {
         "FanDuel": {
           "line": 13.5,
-          "over": -122,
-          "under": -110
+          "over": -120,
+          "under": -106
         },
         "DraftKings": {
           "line": 13.5,
-          "over": -120,
-          "under": -106
+          "over": -119,
+          "under": -108
         },
         "BetOnline.ag": {
           "line": 13.5,
@@ -74134,138 +75024,208 @@
           "line": 10.5,
           "over": 175,
           "under": -240
+        },
+        "BetRivers": {
+          "line": 13.5,
+          "over": -118,
+          "under": -115
+        },
+        "BetMGM": {
+          "line": 13.5,
+          "over": -111,
+          "under": -118
         }
       },
       "paul george::Points": {
         "FanDuel": {
           "line": 17.5,
-          "over": 102,
-          "under": -136
+          "over": -111,
+          "under": -115
         },
         "DraftKings": {
-          "line": 16.5,
-          "over": -121,
-          "under": -105
+          "line": 17.5,
+          "over": -114,
+          "under": -112
         },
         "BetOnline.ag": {
-          "line": 16.5,
-          "over": -122,
-          "under": -106
+          "line": 17.5,
+          "over": -111,
+          "under": -116
         },
         "Bovada": {
-          "line": 13.5,
-          "over": 200,
-          "under": -275
+          "line": 14.5,
+          "over": 210,
+          "under": -290
+        },
+        "BetRivers": {
+          "line": 17.5,
+          "over": -114,
+          "under": -118
+        },
+        "BetMGM": {
+          "line": 17.5,
+          "over": -115,
+          "under": -115
         }
       },
       "ausar thompson::Points": {
         "FanDuel": {
-          "line": 10.5,
-          "over": -130,
-          "under": -102
+          "line": 11.5,
+          "over": -113,
+          "under": -113
         },
         "DraftKings": {
           "line": 10.5,
-          "over": -120,
-          "under": -106
+          "over": -122,
+          "under": -105
         },
         "BetOnline.ag": {
-          "line": 10.5,
-          "over": -122,
-          "under": -106
+          "line": 11.5,
+          "over": -109,
+          "under": -119
         },
         "Bovada": {
           "line": 8.5,
-          "over": 190,
-          "under": -260
+          "over": 180,
+          "under": -245
+        },
+        "BetRivers": {
+          "line": 11.5,
+          "over": -136,
+          "under": 100
+        },
+        "BetMGM": {
+          "line": 11.5,
+          "over": -130,
+          "under": -105
         }
       },
       "jayson tatum::Points": {
         "FanDuel": {
           "line": 26.5,
-          "over": -118,
-          "under": -112
+          "over": -115,
+          "under": -111
         },
         "DraftKings": {
           "line": 26.5,
-          "over": -114,
-          "under": -111
+          "over": -118,
+          "under": -108
         },
         "BetOnline.ag": {
           "line": 26.5,
-          "over": -114,
-          "under": -114
+          "over": -115,
+          "under": -112
         },
         "Bovada": {
           "line": 22.5,
-          "over": 180,
-          "under": -245
+          "over": 210,
+          "under": -290
+        },
+        "BetRivers": {
+          "line": 26.5,
+          "over": -112,
+          "under": -121
+        },
+        "BetMGM": {
+          "line": 27.5,
+          "over": -105,
+          "under": -125
         }
       },
       "payton pritchard::Points": {
         "FanDuel": {
           "line": 13.5,
-          "over": -102,
-          "under": -130
+          "over": 100,
+          "under": -128
         },
         "DraftKings": {
           "line": 13.5,
-          "over": -106,
-          "under": -120
+          "over": -107,
+          "under": -119
         },
         "BetOnline.ag": {
           "line": 13.5,
-          "over": -105,
-          "under": -123
+          "over": -103,
+          "under": -125
         },
         "Bovada": {
           "line": 10.5,
           "over": 190,
           "under": -260
+        },
+        "BetRivers": {
+          "line": 13.5,
+          "over": -115,
+          "under": -117
+        },
+        "BetMGM": {
+          "line": 13.5,
+          "over": -110,
+          "under": -120
         }
       },
       "duncan robinson::Points": {
         "FanDuel": {
           "line": 13.5,
-          "over": 104,
-          "under": -138
+          "over": -120,
+          "under": -106
         },
         "DraftKings": {
-          "line": 12.5,
+          "line": 13.5,
           "over": -119,
-          "under": -108
+          "under": -107
         },
         "BetOnline.ag": {
-          "line": 12.5,
-          "over": -119,
-          "under": -109
+          "line": 13.5,
+          "over": -120,
+          "under": -108
         },
         "Bovada": {
           "line": 10.5,
-          "over": 180,
-          "under": -245
+          "over": 175,
+          "under": -240
+        },
+        "BetRivers": {
+          "line": 13.5,
+          "over": -109,
+          "under": -124
+        },
+        "BetMGM": {
+          "line": 12.5,
+          "over": -120,
+          "under": -110
         }
       },
       "daniss jenkins::Points": {
         "FanDuel": {
           "line": 15.5,
-          "over": -106,
-          "under": -122
+          "over": -113,
+          "under": -113
         },
         "DraftKings": {
           "line": 15.5,
-          "over": -123,
-          "under": -104
+          "over": -117,
+          "under": -109
         },
         "BetOnline.ag": {
           "line": 15.5,
-          "over": -118,
-          "under": -110
+          "over": -110,
+          "under": -118
         },
         "Bovada": {
           "line": 12.5,
-          "over": 205,
-          "under": -280
+          "over": 210,
+          "under": -290
+        },
+        "BetRivers": {
+          "line": 15.5,
+          "over": -104,
+          "under": -130
+        },
+        "BetMGM": {
+          "line": 14.5,
+          "over": -140,
+          "under": 105
         }
       },
       "john collins::Rebounds": {
@@ -74276,47 +75236,67 @@
         },
         "DraftKings": {
           "line": 5.5,
-          "over": -125,
-          "under": -105
+          "over": -104,
+          "under": -126
         },
         "BetOnline.ag": {
           "line": 5.5,
-          "over": -116,
-          "under": -111
+          "over": -105,
+          "under": -123
         },
         "Bovada": {
           "line": 4.5,
-          "over": 140,
-          "under": -185
+          "over": 170,
+          "under": -230
+        },
+        "BetRivers": {
+          "line": 5.5,
+          "over": -130,
+          "under": -105
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": -110,
+          "under": -120
         }
       },
       "neemias queta::Rebounds": {
         "FanDuel": {
           "line": 7.5,
-          "over": -114,
-          "under": -114
+          "over": 116,
+          "under": -148
         },
         "DraftKings": {
-          "line": 7.5,
-          "over": -102,
-          "under": -128
+          "line": 6.5,
+          "over": -139,
+          "under": 105
         },
         "BetOnline.ag": {
           "line": 7.5,
-          "over": -103,
-          "under": -125
+          "over": 115,
+          "under": -149
         },
         "Bovada": {
-          "line": 6.5,
-          "over": 165,
-          "under": -220
+          "line": 5.5,
+          "over": 210,
+          "under": -290
+        },
+        "BetRivers": {
+          "line": 7.5,
+          "over": 107,
+          "under": -148
+        },
+        "BetMGM": {
+          "line": 7.5,
+          "over": 105,
+          "under": -145
         }
       },
       "isaiah joe::Rebounds": {
         "FanDuel": {
           "line": 2.5,
-          "over": -140,
-          "under": 106
+          "over": -162,
+          "under": 126
         },
         "DraftKings": {
           "line": 2.5,
@@ -74326,34 +75306,54 @@
         "BetOnline.ag": {
           "line": 2.5,
           "over": -147,
-          "under": 113
+          "under": 114
         },
         "Bovada": {
           "line": 2.5,
           "over": 145,
           "under": -190
+        },
+        "BetRivers": {
+          "line": 2.5,
+          "over": -159,
+          "under": 118
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -140,
+          "under": 105
         }
       },
       "paul george::Rebounds": {
         "FanDuel": {
           "line": 4.5,
           "over": -132,
-          "under": 100
+          "under": 104
         },
         "DraftKings": {
           "line": 4.5,
-          "over": -128,
-          "under": -102
+          "over": -134,
+          "under": 102
         },
         "BetOnline.ag": {
           "line": 4.5,
-          "over": -127,
-          "under": -102
+          "over": -133,
+          "under": 103
         },
         "Bovada": {
           "line": 3.5,
-          "over": 145,
-          "under": -190
+          "over": 140,
+          "under": -185
+        },
+        "BetRivers": {
+          "line": 4.5,
+          "over": -152,
+          "under": 112
+        },
+        "BetMGM": {
+          "line": 5.5,
+          "over": 115,
+          "under": -155
         }
       },
       "jalen duren::Rebounds": {
@@ -74381,133 +75381,193 @@
       "daniss jenkins::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": -114,
-          "under": -114
+          "over": 108,
+          "under": -138
         },
         "DraftKings": {
           "line": 3.5,
-          "over": -105,
-          "under": -125
+          "over": 104,
+          "under": -136
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": -108,
-          "under": -120
+          "over": 122,
+          "under": -159
         },
         "Bovada": {
           "line": 2.5,
-          "over": 200,
-          "under": -275
+          "over": 215,
+          "under": -295
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": 106,
+          "under": -143
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -105,
+          "under": -125
         }
       },
       "derrick white::Rebounds": {
         "FanDuel": {
           "line": 3.5,
-          "over": -104,
-          "under": -128
+          "over": -102,
+          "under": -125
         },
         "DraftKings": {
           "line": 3.5,
-          "over": -111,
-          "under": -119
+          "over": 102,
+          "under": -134
         },
         "BetOnline.ag": {
           "line": 3.5,
-          "over": -106,
-          "under": -122
+          "over": -103,
+          "under": -125
         },
         "Bovada": {
           "line": 2.5,
-          "over": 180,
-          "under": -245
+          "over": 215,
+          "under": -295
+        },
+        "BetRivers": {
+          "line": 3.5,
+          "over": -110,
+          "under": -122
+        },
+        "BetMGM": {
+          "line": 3.5,
+          "over": -115,
+          "under": -115
         }
       },
       "ausar thompson::Rebounds": {
         "FanDuel": {
           "line": 8.5,
-          "over": 118,
-          "under": -158
+          "over": 112,
+          "under": -142
         },
         "DraftKings": {
           "line": 8.5,
-          "over": 109,
-          "under": -143
+          "over": -101,
+          "under": -130
         },
         "BetOnline.ag": {
           "line": 8.5,
-          "over": 115,
-          "under": -149
+          "over": 110,
+          "under": -143
         },
         "Bovada": {
-          "line": 6.5,
-          "over": 180,
-          "under": -245
+          "line": 7.5,
+          "over": 160,
+          "under": -215
+        },
+        "BetRivers": {
+          "line": 8.5,
+          "over": 100,
+          "under": -136
+        },
+        "BetMGM": {
+          "line": 8.5,
+          "over": 105,
+          "under": -140
         }
       },
       "jayson tatum::Rebounds": {
         "FanDuel": {
           "line": 7.5,
-          "over": -146,
-          "under": 110
+          "over": -138,
+          "under": 108
         },
         "DraftKings": {
           "line": 7.5,
-          "over": -144,
-          "under": 109
+          "over": -138,
+          "under": 105
         },
         "BetOnline.ag": {
           "line": 7.5,
-          "over": -145,
-          "under": 111
+          "over": -141,
+          "under": 108
         },
         "Bovada": {
           "line": 6.5,
-          "over": 185,
-          "under": -250
+          "over": 200,
+          "under": -275
+        },
+        "BetRivers": {
+          "line": 8.5,
+          "over": 108,
+          "under": -148
+        },
+        "BetMGM": {
+          "line": 7.5,
+          "over": -155,
+          "under": 115
         }
       },
       "payton pritchard::Rebounds": {
         "FanDuel": {
           "line": 2.5,
           "over": -120,
-          "under": -110
+          "under": -106
         },
         "DraftKings": {
           "line": 2.5,
-          "over": -140,
-          "under": 107
+          "over": -112,
+          "under": -118
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": -132,
-          "under": 102
+          "over": -122,
+          "under": -106
         },
         "Bovada": {
           "line": 2.5,
-          "over": 155,
-          "under": -210
+          "over": 200,
+          "under": -275
+        },
+        "BetRivers": {
+          "line": 2.5,
+          "over": -125,
+          "under": -108
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": -140,
+          "under": 105
         }
       },
       "duncan robinson::Rebounds": {
         "FanDuel": {
           "line": 2.5,
-          "over": 122,
-          "under": -162
+          "over": 124,
+          "under": -158
         },
         "DraftKings": {
           "line": 2.5,
-          "over": 108,
-          "under": -142
+          "over": 110,
+          "under": -144
         },
         "BetOnline.ag": {
           "line": 2.5,
-          "over": 115,
-          "under": -149
+          "over": 113,
+          "under": -147
         },
         "Bovada": {
           "line": 1.5,
           "over": 110,
           "under": -145
+        },
+        "BetRivers": {
+          "line": 2.5,
+          "over": 116,
+          "under": -157
+        },
+        "BetMGM": {
+          "line": 2.5,
+          "over": 100,
+          "under": -135
         }
       },
       "kyle kuzma::Assists": {
