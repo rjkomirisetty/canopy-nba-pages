@@ -11297,7 +11297,7 @@
     "daily_budget": 1,
     "remaining": 16,
     "markets_per_game": 3,
-    "updated_at_utc": "2026-12-23T20:39:45Z"
+    "updated_at_utc": "2026-12-24T00:50:26Z"
   },
   "2026-12-11": {
     "fetched_ts": 1797036959.019479,
@@ -87316,8 +87316,8 @@
     }
   },
   "2026-12-23": {
-    "fetched_ts": 1798058385.232027,
-    "fetched_at_utc": "2026-12-23T20:39:45Z",
+    "fetched_ts": 1798073426.275873,
+    "fetched_at_utc": "2026-12-24T00:50:26Z",
     "fetched_games": [],
     "attempted_games_ts": {},
     "books_by_prop": {}
