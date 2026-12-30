@@ -11292,12 +11292,12 @@
     }
   },
   "_quota": {
-    "date": "2026-12-29",
+    "date": "2026-12-30",
     "spent_today": 0,
     "daily_budget": 1,
     "remaining": 16,
     "markets_per_game": 3,
-    "updated_at_utc": "2026-12-29T23:28:59Z"
+    "updated_at_utc": "2026-12-30T19:28:14Z"
   },
   "2026-12-11": {
     "fetched_ts": 1797036959.019479,
@@ -87353,6 +87353,13 @@
   "2026-12-29": {
     "fetched_ts": 1798586939.992936,
     "fetched_at_utc": "2026-12-29T23:28:59Z",
+    "fetched_games": [],
+    "attempted_games_ts": {},
+    "books_by_prop": {}
+  },
+  "2026-12-30": {
+    "fetched_ts": 1798658894.94868,
+    "fetched_at_utc": "2026-12-30T19:28:14Z",
     "fetched_games": [],
     "attempted_games_ts": {},
     "books_by_prop": {}
