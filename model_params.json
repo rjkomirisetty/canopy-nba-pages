@@ -1,16 +1,16 @@
 {
-  "updated_at_utc": "2026-12-31T16:24:17Z",
-  "graded_sample": 11037,
+  "updated_at_utc": "2026-12-31T22:13:21Z",
+  "graded_sample": 11122,
   "graded_brier": 0.2525,
-  "graded_hit_rate": 50.54,
+  "graded_hit_rate": 50.61,
   "stat_shrinkage_mult": {
-    "Rebounds": 0.893,
+    "Rebounds": 0.901,
+    "Points": 0.85,
+    "Rebs+Asts": 0.85,
     "Pts+Rebs+Asts": 0.85,
     "Pts+Rebs": 0.85,
-    "Rebs+Asts": 0.85,
-    "Points": 0.85,
     "Assists": 0.85,
-    "3-PT Made": 1.042,
-    "Pts+Asts": 0.85
+    "Pts+Asts": 0.85,
+    "3-PT Made": 1.048
   }
 }
